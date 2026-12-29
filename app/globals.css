@@ -1,3 +1,11 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Wished's one typeface: Nunito, self-hosted (no requests to Google from visitors' browsers). */
+:root {
+  --font-wished: 'Nunito Variable', 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+html, body {
+  font-family: var(--font-wished);
+}

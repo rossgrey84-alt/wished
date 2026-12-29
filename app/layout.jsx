@@ -1,3 +1,5 @@
+import "@fontsource-variable/nunito/wght.css";
+import "@fontsource-variable/nunito/wght-italic.css";
 import "./globals.css";
 import Link from "next/link";
 
@@ -41,7 +43,7 @@ function SiteFooter() {
         <div className="h-px w-full mb-6" style={{ background: "rgba(154,123,46,0.35)" }}></div>
         <nav
           className="flex flex-wrap items-center gap-x-6 gap-y-0 mb-4"
-          style={{ fontFamily: "Helvetica, Arial, sans-serif" }}
+          style={{ fontFamily: 'var(--font-wished)' }}
         >
           {links.map((l) => (
             <Link
@@ -61,11 +63,11 @@ function SiteFooter() {
             hello@getwished.com
           </a>
         </nav>
-        <p className="text-sm leading-relaxed max-w-xl" style={{ color: "#57534e", fontFamily: "Georgia, serif" }}>
+        <p className="text-sm leading-relaxed max-w-xl" style={{ color: "#57534e", fontFamily: 'var(--font-wished)' }}>
           Wished is an independent planner, made in the UK. It is not affiliated with, endorsed by or
           sponsored by Disney. Walt Disney World and its park and attraction names are trademarks of Disney.
         </p>
-        <p className="text-xs mt-3" style={{ color: "#57534e", fontFamily: "Helvetica, Arial, sans-serif" }}>
+        <p className="text-xs mt-3" style={{ color: "#57534e", fontFamily: 'var(--font-wished)' }}>
           &copy; {new Date().getFullYear()} Wished
         </p>
       </div>

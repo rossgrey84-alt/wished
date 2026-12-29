@@ -1,7 +1,7 @@
 "use client";
 import WishLockup from './WishLockup';
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown, Baby, Sunrise, Sun, Moon } from 'lucide-react';
 import posthog from 'posthog-js';
 
 // ---- Analytics (PostHog) ----
@@ -131,7 +131,7 @@ function RevealPause() {
       <div className="wish-reveal-star mb-7">
         <WishStar size={54} color="#9a7b2e" />
       </div>
-      <div className="wish-reveal-label text-sm tracking-[0.35em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+      <div className="wish-reveal-label text-sm tracking-[0.35em] uppercase text-stone-500" style={{ fontFamily: 'var(--font-wished)' }}>
         Building your strategy
       </div>
     </div>
@@ -192,12 +192,12 @@ function EmailCapture({ answers, pinnedDays, days }) {
     return (
       <div className="border border-stone-200 bg-stone-50/50 px-6 py-8 mb-12 text-center">
         <div className="flex justify-center mb-3"><WishStar size={18} /></div>
-        <div className="text-xl text-stone-900 mb-1" style={{ fontFamily: 'Georgia, serif' }}>Your plan is saved.</div>
+        <div className="text-xl text-stone-900 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>Your plan is saved.</div>
         <p className="text-stone-600 max-w-md mx-auto leading-relaxed">{reminders ? "We've emailed you a link to your plan, and we'll send reminders as your trip gets closer." : "We've emailed you a link to your plan."} Your day-by-day plan continues below.</p>
         <button
           onClick={() => { if (typeof document !== 'undefined') { const el = document.getElementById('day-by-day'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}
           className="mt-4 text-sm tracking-wide uppercase hover:opacity-70 transition-opacity"
-          style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}
+          style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}
         >
           Continue to day-by-day plan ↓
         </button>
@@ -208,8 +208,8 @@ function EmailCapture({ answers, pinnedDays, days }) {
   return (
     <div className="border border-stone-200 bg-stone-50/50 px-6 py-8 mb-12">
       <div className="max-w-xl">
-        <div className="text-xs tracking-[0.3em] uppercase mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>Keep this plan</div>
-        <h3 className="text-2xl md:text-3xl text-stone-900 mb-2" style={{ fontFamily: 'Georgia, serif' }}>Email me this plan</h3>
+        <div className="text-xs tracking-[0.3em] uppercase mb-3" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>Keep this plan</div>
+        <h3 className="text-2xl md:text-3xl text-stone-900 mb-2" style={{ fontFamily: 'var(--font-wished)' }}>Email me this plan</h3>
         <p className="text-stone-600 mb-5 leading-relaxed">We'll email you a link to this plan, so you can open it on any device and share it with whoever you're travelling with.</p>
         <label className="mb-4 flex items-start gap-3 cursor-pointer select-none">
           <input type="checkbox" checked={reminders} onChange={e => setReminders(e.target.checked)}
@@ -227,13 +227,13 @@ function EmailCapture({ answers, pinnedDays, days }) {
             placeholder="you@example.com"
             aria-label="Email address"
             className="flex-1 border border-stone-300 bg-white px-4 py-3 text-stone-900 focus:outline-none focus:border-stone-500"
-            style={{ fontFamily: 'Georgia, serif' }}
+            style={{ fontFamily: 'var(--font-wished)' }}
           />
           <button
             onClick={submit}
             disabled={!valid || status === 'sending'}
             className="px-6 py-3 text-white tracking-wide uppercase text-sm disabled:opacity-40 transition-opacity whitespace-nowrap"
-            style={{ fontFamily: 'Helvetica, Arial, sans-serif', backgroundColor: '#1c1917' }}
+            style={{ fontFamily: 'var(--font-wished)', backgroundColor: '#1c1917' }}
           >
             {status === 'sending' ? 'Sending…' : 'Send my Wished plan'}
           </button>
@@ -242,11 +242,11 @@ function EmailCapture({ answers, pinnedDays, days }) {
           <button
             onClick={() => { try { track('email_skipped'); } catch {} setStatus('dismissed'); }}
             className="text-sm text-stone-400 hover:text-stone-600 underline underline-offset-2"
-            style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
+            style={{ fontFamily: 'var(--font-wished)' }}
           >
             Continue without saving
           </button>
-          <p className="mt-3 text-sm text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+          <p className="mt-3 text-sm text-stone-500" style={{ fontFamily: 'var(--font-wished)' }}>
             We only use your email for what you choose here. <a href="/privacy" className="underline underline-offset-2 hover:text-stone-700">Privacy</a>
           </p>
         </div>
@@ -413,26 +413,26 @@ export default function DisneyPlanner() {
   return (
     <div id="wished-root" className="min-h-screen w-full" style={{
       background: 'linear-gradient(180deg, #f4f1ea 0%, #ebe5d8 100%)',
-      fontFamily: 'Georgia, "Times New Roman", serif',
+      fontFamily: 'var(--font-wished)',
     }}>
-      <div className="max-w-3xl mx-auto px-6 py-12 md:py-20">
+      <div className={`${step === 0 ? 'max-w-6xl md:pt-12' : 'max-w-3xl md:py-20'} mx-auto px-6 py-12`}>
         <header className="mb-6 md:mb-16 no-print">
           <div className="flex items-center justify-between mb-2 flex-wrap gap-3">
             <WishLockup height={28} className="h-6 md:h-7 w-auto" />
             {step > 0 && step <= totalSteps ? (
-              <div className="text-xs tracking-[0.2em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+              <div className="text-xs tracking-[0.2em] uppercase text-stone-500" style={{ fontFamily: 'var(--font-wished)' }}>
                 {step} / {totalSteps}
               </div>
             ) : (
               <nav className="flex items-center gap-4 md:gap-5 flex-wrap">
                 <a href="/guides" style={{ textDecoration: 'none' }}>
-                  <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#78716c' }}>Guides</span>
+                  <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'var(--font-wished)', color: '#78716c' }}>Guides</span>
                 </a>
                 <a href="/about" style={{ textDecoration: 'none' }}>
-                  <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#78716c' }}>About</span>
+                  <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'var(--font-wished)', color: '#78716c' }}>About</span>
                 </a>
                 <a href="/contact" style={{ textDecoration: 'none' }}>
-                  <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#78716c' }}>Contact</span>
+                  <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'var(--font-wished)', color: '#78716c' }}>Contact</span>
                 </a>
               </nav>
             )}
@@ -442,7 +442,7 @@ export default function DisneyPlanner() {
 
         {step > 0 && step <= totalSteps && (
           <div className="mb-12">
-            <div className="text-xs tracking-[0.3em] uppercase mb-4 text-center" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+            <div className="text-xs tracking-[0.3em] uppercase mb-4 text-center" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
               Building your plan
             </div>
             <div className="flex items-center justify-between px-0.5">
@@ -457,7 +457,7 @@ export default function DisneyPlanner() {
               ))}
             </div>
             {step === 1 && (
-              <p className="text-base text-stone-500 text-center mt-5 italic" style={{ fontFamily: 'Georgia, serif' }}>
+              <p className="text-base text-stone-500 text-center mt-5 italic" style={{ fontFamily: 'var(--font-wished)' }}>
                 A few quick questions, so the plan is genuinely yours. There are no wrong answers.
               </p>
             )}
@@ -498,7 +498,7 @@ export default function DisneyPlanner() {
             <button
               onClick={back}
               className="flex items-center gap-2 text-sm tracking-wider uppercase text-stone-600 hover:text-stone-900 transition-colors"
-              style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
+              style={{ fontFamily: 'var(--font-wished)' }}
             >
               <ChevronLeft size={16} /> Back
             </button>
@@ -507,7 +507,7 @@ export default function DisneyPlanner() {
               disabled={!canAdvance()}
               className="flex items-center gap-3 px-8 py-3 text-sm tracking-[0.2em] uppercase transition-all"
               style={{
-                fontFamily: 'Helvetica, Arial, sans-serif',
+                fontFamily: 'var(--font-wished)',
                 background: canAdvance() ? '#1c1917' : '#a8a29e',
                 color: '#f4f1ea',
                 cursor: canAdvance() ? 'pointer' : 'not-allowed',
@@ -523,25 +523,22 @@ export default function DisneyPlanner() {
 }
 
 // The homepage example, built live by the real planner for one trip: two adults, two weeks in
-// August, landing in the evening, hire car, early starts. It plays through four families on its
-// own (who's coming, which rides), rebuilding from the same engine the full plan uses. Tapping an
-// option stops it; hovering or Pause waits after the current family; reduced motion keeps it still.
+// August, landing in the evening, hire car. One question, three families. The day shown is the
+// planner's real Day 2 for that family, so it changes the way a real plan would.
 const TRY_BASE = {
   dates: { start: '2027-08-01', end: '2027-08-15' }, days: 14, customDays: 8, experience: null,
   rhythm: 'rope', property: 'off', resort: '', offPropertyTransport: 'rental', lightning: 'smart',
   dining: 'mix', hopper: 'yes', evenings: 'flex', arrival: 'evening', restDays: 'middle',
   restDayType: 'full', waterParkInterest: 'yes', waterParkCount: 1, waterParkOpen: 'unsure', freeDays: null,
 };
-const TRY_PARTY = {
-  toddler: { adults: 2, teens: 0, kids: 1, under3: 1 },
-  kids: { adults: 2, teens: 0, kids: 2, under3: 0 },
-  teens: { adults: 2, teens: 2, kids: 0, under3: 0 },
+// party and intensity carry into the real planner if the family taps one and then builds a plan
+const TRY_FAMILIES = {
+  little: { label: 'Little ones', party: { adults: 2, teens: 0, kids: 1, under3: 1 }, intensity: 'family', rhythm: 'split', who: '2 adults, a toddler and a young child' },
+  teens: { label: 'Teenagers', party: { adults: 2, teens: 2, kids: 0, under3: 0 }, intensity: 'all', rhythm: 'rope', who: '2 adults and 2 teenagers' },
+  mixed: { label: 'Mixed ages', party: { adults: 2, teens: 1, kids: 0, under3: 1 }, intensity: 'split', rhythm: 'rope', who: '2 adults, a teenager and a toddler' },
 };
-const TRY_WHO_LINE = { toddler: 'Two adults, a toddler and a young child', kids: 'Two adults and two children', teens: 'Two adults and two teenagers' };
-function tryIntensity(who, rides) {
-  if (rides === 'gentle') return 'family';
-  return who === 'toddler' ? 'split' : 'all'; // big rides with a toddler means Rider Switch
-}
+const TRY_ORDER = ['little', 'teens', 'mixed'];
+const TRY_ICONS = { little: Baby, teens: Zap, mixed: Users };
 const SHORT_RIDE = {
   'Seven Dwarfs Mine Train': 'Seven Dwarfs', "Tiana's Bayou Adventure": "Tiana's", 'TRON Lightcycle / Run': 'TRON',
   'Big Thunder Mountain': 'Big Thunder', 'Big Thunder Mountain Railroad': 'Big Thunder',
@@ -549,284 +546,202 @@ const SHORT_RIDE = {
 const shortRide = (n) => SHORT_RIDE[n] || n;
 const andList = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] || '');
 
-// Four families the card plays through. For each one, pretend taps answer the two questions, then the
-// lines of the day that differ fade out and rebuild one by one. Lines that don't change stay put, so
-// you can see exactly what each answer does. The first family builds from an empty card.
-const TRY_SCENES = [['toddler', 'big'], ['teens', 'big'], ['kids', 'gentle'], ['toddler', 'gentle']];
-const TRY_ROWS = ['who', 'morning', 'midday', 'evening', 'why', 'chips'];
-const TRY_HOLD_MS = 4200;   // reading time once a family's day is built
-const TRY_TAP_MS = 700;     // one pretend tap
-const TRY_LINE_MS = 380;    // gap between lines appearing
+// The card cycles through the three families on its own while it's on screen. The choice and
+// the day change at the same moment, and the lines that changed get a short gold highlight.
+// Hovering waits, a real tap stops it on that family, and reduced motion keeps it still.
+const TRY_HOLD_MS = 4500;
 const TRY_CSS = `
-@keyframes wishedRipple { from { transform: scale(0); opacity: 0.8; } to { transform: scale(12); opacity: 0; } }
-@keyframes wishedFlash { 0% { background: rgba(201,169,78,0.26); } 100% { background: rgba(201,169,78,0); } }
-@keyframes wishedPop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
-.wished-ripple { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 9999px; background: rgba(251,248,241,0.75); pointer-events: none; animation: wishedRipple 0.6s ease-out forwards; }
-.wished-flash { animation: wishedFlash 1.8s ease-out both; }
-.wished-pop { animation: wishedPop 0.45s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .wished-ripple, .wished-flash, .wished-pop { animation: none !important; } }
+@keyframes wishedFlash { 0% { background: rgba(201,169,78,0.30); } 100% { background: rgba(201,169,78,0); } }
+.wished-flash { animation: wishedFlash 1.8s ease-out; }
+@media (prefers-reduced-motion: reduce) { .wished-flash { animation: none !important; } }
 `;
 
-function buildTryView(who, rides) {
-  const intensity = tryIntensity(who, rides);
-  const a = { ...TRY_BASE, party: TRY_PARTY[who], intensity };
+function buildTryView(fam) {
+  const f = TRY_FAMILIES[fam];
+  const a = { ...TRY_BASE, party: f.party, intensity: f.intensity, rhythm: f.rhythm };
   const days = generateStubDays(a, {});
   const i = Math.max(0, days.findIndex(d => d.park === 'Magic Kingdom'));
   const day = days[i];
-  const rope = getRopeDropTargets('Magic Kingdom', intensity).slice(0, 2);
-  const ll = getLLTargets('Magic Kingdom', intensity).filter(t => !rope.includes(t)).slice(0, 2);
-  const single = getSinglePassPick('Magic Kingdom', intensity);
+  const rope = getRopeDropTargets('Magic Kingdom', f.intensity).slice(0, 2);
+  const ll = getLLTargets('Magic Kingdom', f.intensity).filter(t => !rope.includes(t)).slice(0, 2);
   const heights = hasChildren(a) ? rope.map(rideHeightCm).filter(Boolean) : [];
-  const limited = [...rope, ...ll].filter(n => rideHeightCm(n));
-  const why = [`Magic Kingdom has the most to do, so it gets your first full day while everyone's fresh. You land in the evening, so Day 1 is a gentle few hours at ${days[0].park}.`];
-  if (who === 'toddler' && limited.length) why.push(`With a toddler, use Rider Switch on ${shortRide(limited[0])}: one of you rides while the other waits, then you swap without queuing again.`);
-  else why.push(`${andList(rope.map(shortRide))} first, before the queues build.`);
+  const limited = rope.filter(n => rideHeightCm(n));
+  const split = f.rhythm === 'split';
+  const evePark = day && day.rationale && day.rationale.eveningPark;
+  let why;
+  if (split) why = 'Back to the hotel after lunch, so little legs still have the evening.';
+  else if (f.party.under3 > 0 && limited.length) why = `Rider Switch on ${andList(limited.map(shortRide))}: one of you rides, then you swap without queuing again.`;
+  else why = `${andList(rope.map(shortRide))} first, before the queues build.`;
   return {
     dayNo: i + 1,
     date: day && day.date ? day.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '',
-    who: TRY_WHO_LINE[who],
-    morning: { main: `Rope drop ${rope.map(shortRide).join(', then ')}`, sub: 'Leave 75 minutes before opening.', heights },
-    midday: { main: `Multi Pass: ${andList(ll.map(shortRide))}`, sub: single && !rope.includes(single) ? `${shortRide(single)} needs a Single Pass if it's a must-do.` : 'Lunch in the park. Booking a table? 11am beats the rush.' },
-    evening: { main: 'Happily Ever After fireworks', sub: 'Claim a spot on the hub grass 60 to 90 minutes early.' },
+    who: f.who,
+    morning: { main: `Rope drop ${rope.map(shortRide).join(', then ')}`, sub: heights.length ? `Min height ${heights.map(h => `${h}cm`).join(' · ')}` : 'No height limits to plan around' },
+    afternoon: split
+      ? { main: 'Back to the hotel from 1pm', sub: 'Lunch, the pool and a proper rest' }
+      : { main: `Multi Pass: ${andList(ll.map(shortRide))}`, sub: 'Booking lunch? 11am beats the rush' },
+    evening: evePark
+      ? { main: `${evePark} from 5pm`, sub: evePark === 'EPCOT' ? "Frozen Ever After or Remy's, then the nighttime show" : 'Rides as the queues drop, then the nighttime show' }
+      : { main: 'Happily Ever After fireworks', sub: 'Claim a spot on the hub grass 60 to 90 minutes early' },
     why,
-    chips: days.slice(0, 5).map((d, k) => [String(k + 1), d.park]),
-    more: Math.max(0, days.length + 1 - 5), // + the flying-home day
+    glance: days.slice(0, 4).map((d, k) => ({ n: k + 1, park: k === 0 ? `Arrive · ${dayLabel(d.park)}` : dayLabel(d.park), here: k === i })),
+    more: Math.max(0, days.length + 1 - 4),
   };
 }
-const tryRowSig = (v, k) => JSON.stringify(v[k]);
-// every family the pills can make, so each line can hold the space of its longest version
-const TRY_COMBOS = ['toddler', 'kids', 'teens'].flatMap(w => [['gentle'], ['big']].map(([r]) => [w, r]));
 
-function TryPill({ on, label, onClick, tapKey, pressed }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on}
-      className="relative overflow-hidden text-[12px] px-3 min-h-[32px] rounded-full"
-      style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${on ? '#9a7b2e' : '#d6cdb8'}`, background: on ? '#9a7b2e' : 'transparent', color: on ? '#fbf8f1' : '#57534e', transform: pressed ? 'scale(0.93)' : 'none', transition: 'background 0.3s, color 0.3s, border-color 0.3s, transform 0.15s' }}>
-      {label}
-      {tapKey ? <span key={tapKey} className="wished-ripple" aria-hidden="true" /> : null}
-    </button>
+function TryPlanCard({ onAuto, onPick, onBuild }) {
+  const [fam, setFam] = useState(TRY_ORDER[0]);
+  const [flash, setFlash] = useState({ key: 0, rows: [] });
+  const view = React.useMemo(() => buildTryView(fam), [fam]);
+  const ghosts = React.useMemo(() => TRY_ORDER.map(buildTryView), []);
+  // Live text sits on top of invisible copies of all three families' text, so each line is as
+  // tall as its longest version and the card never changes height as families switch.
+  const stack = (render) => (
+    <div className="grid min-w-0">
+      {ghosts.map((g, n) => <div key={n} aria-hidden="true" style={{ gridArea: '1 / 1', visibility: 'hidden' }}>{render(g)}</div>)}
+      <div style={{ gridArea: '1 / 1' }}>{render(view)}</div>
+    </div>
   );
-}
+  const st = useRef({ i: 0, playing: true, hovering: false, visible: false, fam: TRY_ORDER[0], view: null });
+  st.current.view = view;
+  const cardRef = useRef(null);
 
-function TryPlanCard({ onAuto, onWho, onRides, onBuild }) {
-  const first = TRY_SCENES[0];
-  const [sel, setSel] = useState({ who: null, rides: null });     // which options look picked
-  const [content, setContent] = useState(() => buildTryView(first[0], first[1]));
-  const [shown, setShown] = useState(() => new Set());             // lines currently visible
-  const [flash, setFlash] = useState(() => new Set());             // lines that just changed
-  const [tap, setTap] = useState(null);                            // { row, v, key, pressed }
-  const [playing, setPlaying] = useState(true);
-  const [reduced, setReduced] = useState(false);
-  const startRef = useRef(null);   // the day title: once it and the questions above it are on screen, start
-  const st = useRef({ playing: true, hovering: false, waiting: null, started: false, sel: { who: null, rides: null }, content: null, timers: [] });
-  st.current.content = content;
-  const ghosts = React.useMemo(() => TRY_COMBOS.map(([w, r]) => buildTryView(w, r)), []);
-
-  const later = (ms, fn) => { st.current.timers.push(setTimeout(fn, ms)); };
-  const clearAll = () => { st.current.timers.forEach(clearTimeout); st.current.timers = []; st.current.waiting = null; };
-  const pick = (row, v) => { st.current.sel = { ...st.current.sel, [row]: v }; setSel(st.current.sel); };
-
-  const runScene = (n, intro) => {
-    st.current.timers = [];
-    const [w, r] = TRY_SCENES[n];
-    const next = buildTryView(w, r);
-    const changed = intro ? TRY_ROWS : TRY_ROWS.filter(k => tryRowSig(st.current.content, k) !== tryRowSig(next, k));
-    let t = intro ? 350 : 0;
-    const tapOn = (row, v) => {
-      later(t, () => setTap({ row, v, key: Date.now(), pressed: true }));
-      later(t + 160, () => { setTap(x => (x ? { ...x, pressed: false } : x)); pick(row, v); });
-      t += TRY_TAP_MS;
-    };
-    if (st.current.sel.who !== w) tapOn('who', w);
-    if (st.current.sel.rides !== r) tapOn('rides', r);
-    if (!intro) {
-      later(t, () => setShown(s => { const x = new Set(s); changed.forEach(k => x.delete(k)); return x; }));
-      t += 400;
-    }
-    later(t, () => { setContent(next); st.current.content = next; onAuto(w, r); });
-    t += 60;
-    changed.forEach((k, i) => later(t + i * TRY_LINE_MS, () => {
-      setShown(s => new Set([...s, k]));
-      if (!intro) setFlash(f => new Set([...f, k]));
-    }));
-    t += changed.length * TRY_LINE_MS + TRY_HOLD_MS;
-    later(t, () => {
-      setFlash(new Set()); setTap(null);
-      const go = () => runScene((n + 1) % TRY_SCENES.length, false);
-      if (st.current.playing && !st.current.hovering) go(); else st.current.waiting = go;
-    });
-  };
-  const resumeIfWaiting = () => {
-    if (st.current.playing && !st.current.hovering && st.current.waiting) { const go = st.current.waiting; st.current.waiting = null; go(); }
+  const change = (next) => {
+    const nv = buildTryView(next);
+    const pv = st.current.view;
+    st.current.fam = next;
+    setFam(next);
+    setFlash(f => ({ key: f.key + 1, rows: ['who', 'morning', 'afternoon', 'evening', 'why'].filter(k => pv && JSON.stringify(pv[k]) !== JSON.stringify(nv[k])) }));
   };
 
-  // Reduced motion: show the first family's day, fully built, and stay still.
-  // Otherwise start once the questions and the day title are on screen, so phones see it from the beginning.
   useEffect(() => {
     let still = false;
     try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { still = false; }
-    if (still) {
-      setReduced(true); st.current.playing = false; setPlaying(false);
-      pick('who', first[0]); pick('rides', first[1]); setShown(new Set(TRY_ROWS));
-      return undefined;
-    }
-    const start = () => { if (st.current.started) return; st.current.started = true; runScene(0, true); };
+    if (still) { st.current.playing = false; return undefined; }
     let io = null;
-    if (typeof IntersectionObserver !== 'undefined' && startRef.current) {
-      io = new IntersectionObserver((entries) => { if (entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.99)) { io.disconnect(); start(); } }, { threshold: 1 });
-      io.observe(startRef.current);
+    if (typeof IntersectionObserver !== 'undefined' && cardRef.current) {
+      io = new IntersectionObserver((es) => { st.current.visible = es.some(e => e.isIntersecting); }, { threshold: 0.4 });
+      io.observe(cardRef.current);
     } else {
-      later(600, start);
+      st.current.visible = true;
     }
-    return () => { if (io) io.disconnect(); clearAll(); };
+    const tick = setInterval(() => {
+      const s = st.current;
+      if (!s.playing || s.hovering || !s.visible || (typeof document !== 'undefined' && document.hidden)) return;
+      s.i = (s.i + 1) % TRY_ORDER.length;
+      change(TRY_ORDER[s.i]);
+      onAuto(TRY_ORDER[s.i]);
+    }, TRY_HOLD_MS);
+    return () => { clearInterval(tick); if (io) io.disconnect(); };
   }, []);
 
-  // A real tap stops the show and shows that family's day straight away.
-  const showNow = (w, r) => {
-    clearAll(); st.current.started = true; st.current.playing = false; setPlaying(false);
-    const next = buildTryView(w, r);
-    pick('who', w); pick('rides', r);
-    setContent(next); st.current.content = next;
-    setShown(new Set(TRY_ROWS)); setFlash(new Set()); setTap(null);
-    onAuto(w, r);
+  const pick = (v) => { st.current.playing = false; change(v); onPick(v); };
+  const lit = (k) => flash.rows.includes(k);
+  const keyFor = (k) => `${k}-${lit(k) ? flash.key : 'still'}`;
+  const label = 'text-[11px] tracking-[0.14em] uppercase font-bold';
+  const SlotIcon = { morning: Sunrise, afternoon: Sun, evening: Moon };
+  const row = (k, name) => {
+    const Icon = SlotIcon[k];
+    return (
+      <div key={keyFor(k)} className={`flex gap-3 py-2 px-2 -mx-2 rounded-lg ${lit(k) ? 'wished-flash' : ''}`} style={{ borderTop: k === 'morning' ? 'none' : '1px solid #efe8d8' }}>
+        <span className="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: '#f4ecd9', color: '#9a7b2e' }} aria-hidden="true"><Icon size={17} strokeWidth={2} /></span>
+        <div className="min-w-0 flex-1">
+          <div className={`${label} text-stone-500`}>{name}</div>
+          {stack(v => (
+            <>
+              <div className="text-[15.5px] font-bold text-stone-900 leading-snug">{v[k].main}</div>
+              <div className="text-[13px] text-stone-500 leading-snug">{v[k].sub}</div>
+            </>
+          ))}
+        </div>
+      </div>
+    );
   };
-  const pickWho = (v) => { showNow(v, st.current.sel.rides || first[1]); onWho(v); };
-  const pickRides = (v) => { showNow(st.current.sel.who || first[0], v); onRides(v); };
-  const togglePlay = () => {
-    const now = !st.current.playing;
-    st.current.playing = now; setPlaying(now);
-    if (!now) return;
-    if (st.current.waiting) { resumeIfWaiting(); return; }
-    if (!st.current.timers.length) {
-      const idx = TRY_SCENES.findIndex(([w, r]) => w === st.current.sel.who && r === st.current.sel.rides);
-      runScene((idx + 1) % TRY_SCENES.length, false);
-    }
-  };
-  const onPointerEnter = (e) => { if (e.pointerType === 'mouse') st.current.hovering = true; };
-  const onPointerLeave = (e) => { if (e.pointerType === 'mouse') { st.current.hovering = false; resumeIfWaiting(); } };
-
-  const fade = (k, extra = {}) => ({
-    opacity: shown.has(k) ? 1 : 0,
-    transform: shown.has(k) ? 'none' : 'translateY(6px)',
-    transition: 'opacity 0.4s ease, transform 0.4s ease',
-    ...extra,
-  });
-  const v = content;
-  const sans = { fontFamily: 'Helvetica, Arial, sans-serif' };
-  const serif = { fontFamily: 'Georgia, serif' };
-  const tapFor = (row, val) => (tap && tap.row === row && tap.v === val ? tap : null);
-  // The live text sits on top of invisible copies of every family's version, so the line is always
-  // as tall as its longest version and the card never jumps.
-  const stack = (render) => (
-    <div className="grid min-w-0">
-      {ghosts.map((g, i) => <div key={i} aria-hidden="true" style={{ gridArea: '1 / 1', visibility: 'hidden' }}>{render(g, true)}</div>)}
-      <div style={{ gridArea: '1 / 1' }}>{render(v, false)}</div>
-    </div>
-  );
-  const heights = (h, ghost) => (
-    <div className="flex items-center gap-1.5 mt-1 min-h-[20px]">
-      {h.length > 0 && <span className="text-[9px] tracking-[0.12em] uppercase text-stone-500" style={sans}>Min height</span>}
-      {h.map((cm, i) => (
-        <span key={`${cm}-${i}-${shown.has('morning') ? 'on' : 'off'}`} className={`text-[10.5px] px-1.5 rounded ${!ghost && shown.has('morning') ? 'wished-pop' : ''}`}
-          style={{ ...sans, border: '1px solid #c9a94e', color: '#7b6224', background: '#fbf6e9', animationDelay: `${180 + i * 140}ms` }}>{cm}cm</span>
-      ))}
-      {h.length === 0 && <span className="text-[11px] italic text-stone-500" style={serif}>No height limits to plan around.</span>}
-    </div>
-  );
-  const row = (k, label) => (
-    <div className={`flex gap-3 py-1.5 px-1 -mx-1 rounded ${flash.has(k) ? 'wished-flash' : ''}`} style={fade(k)}>
-      <span className="w-[50px] shrink-0 pt-[4px] text-[9px] tracking-[0.12em] uppercase text-stone-500" style={sans}>{label}</span>
-      {stack((x, ghost) => (
-        <>
-          <div className="text-[13.5px] text-stone-900 leading-snug" style={serif}>{x[k].main}</div>
-          <div className="text-[11.5px] text-stone-500 leading-snug mt-0.5" style={serif}>{x[k].sub}</div>
-          {k === 'morning' && heights(x.morning.heights, ghost)}
-        </>
-      ))}
-    </div>
-  );
 
   return (
-    <div className="rounded-lg max-w-sm mb-3 overflow-hidden" style={{ border: '1px solid #e7ddc8', background: 'linear-gradient(180deg,#fdfaf3 0%,#f6efe0 100%)', boxShadow: '0 14px 36px -16px rgba(28,25,23,0.32)' }}
-      onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+    <div ref={cardRef} className="rounded-2xl overflow-hidden"
+      style={{ border: '1px solid #e7ddc8', background: '#fffdf8', boxShadow: '0 18px 44px -22px rgba(28,25,23,0.35)' }}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') st.current.hovering = true; }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse') st.current.hovering = false; }}>
       <style>{TRY_CSS}</style>
-      <div className="px-5 pt-4 pb-4" style={{ borderLeft: '4px solid #c9a94e' }}>
+      <div className="px-4 pt-4 pb-3 md:px-6" style={{ borderBottom: '1px solid #efe8d8' }}>
         <div className="flex items-baseline justify-between gap-3 mb-3">
-          <div className="text-[10px] tracking-[0.18em] uppercase" style={{ ...sans, color: '#7b6224' }}>Watch it plan for each family</div>
-          {!reduced && (
-            <button type="button" onClick={togglePlay} className="text-[10px] tracking-[0.14em] uppercase text-stone-500 min-h-[28px]" style={sans} aria-label={playing ? 'Pause the example' : 'Play the example'}>
-              {playing ? 'Pause' : 'Play'}
-            </button>
-          )}
+          <div className="text-[18px] md:text-[20px] font-extrabold text-stone-900">Watch your plan take shape</div>
+          <div className={`${label} shrink-0`} style={{ color: '#9a7b2e' }}>Live example</div>
         </div>
-        <div className="text-[9px] tracking-[0.14em] uppercase text-stone-500 mb-1.5" style={sans}>Who's coming?</div>
-        <div className="flex flex-wrap gap-1.5 mb-2.5" role="group" aria-label="Who's coming">
-          {[['toddler', 'A toddler'], ['kids', 'Primary-age kids'], ['teens', 'Teenagers']].map(([val, label]) => {
-            const tp = tapFor('who', val);
-            return <TryPill key={val} on={sel.who === val} label={label} onClick={() => pickWho(val)} tapKey={tp ? tp.key : null} pressed={!!(tp && tp.pressed)} />;
+        <div className="text-[13px] font-semibold text-stone-600 mb-2">Who are you taking to Disney?</div>
+        <div className="grid grid-cols-3 gap-1.5 md:gap-2" role="group" aria-label="Who are you taking to Disney?">
+          {TRY_ORDER.map(k => {
+            const Icon = TRY_ICONS[k];
+            const on = fam === k;
+            return (
+              <button key={k} type="button" onClick={() => pick(k)} aria-pressed={on}
+                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[48px] px-2 rounded-xl text-[13px] md:text-[14px] font-bold"
+                style={{ border: `1px solid ${on ? '#1c1917' : '#e2d9c6'}`, background: on ? '#1c1917' : '#fff', color: on ? '#f4f1ea' : '#44403c', transition: 'background 0.25s, color 0.25s, border-color 0.25s' }}>
+                <Icon size={16} strokeWidth={2.2} aria-hidden="true" />{TRY_FAMILIES[k].label}
+              </button>
+            );
           })}
         </div>
-        <div className="text-[9px] tracking-[0.14em] uppercase text-stone-500 mb-1.5" style={sans}>Which rides?</div>
-        <div className="flex flex-wrap gap-1.5 mb-4" role="group" aria-label="Which rides">
-          {[['gentle', 'Family rides'], ['big', 'The big ones']].map(([val, label]) => {
-            const tp = tapFor('rides', val);
-            return <TryPill key={val} on={sel.rides === val} label={label} onClick={() => pickRides(val)} tapKey={tp ? tp.key : null} pressed={!!(tp && tp.pressed)} />;
-          })}
-        </div>
-        <div className="pt-3" style={{ borderTop: '1px solid #ece3cf' }} aria-live={playing ? 'off' : 'polite'}>
-          <div ref={startRef} className="flex items-baseline justify-between gap-3">
-            <span className="text-[17px] text-stone-900" style={serif}>Day {v.dayNo} · Magic Kingdom</span>
-            <span className="text-[10px] tracking-[0.12em] uppercase text-stone-500 shrink-0" style={sans}>{v.date}</span>
+      </div>
+      <div className="px-4 pt-3 pb-4 md:px-6 md:pb-5" aria-live="polite">
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <div>
+            <div className="text-[21px] md:text-[23px] font-extrabold text-stone-900 leading-tight">Magic Kingdom</div>
+            <div key={keyFor('who')} className={`text-[13px] text-stone-500 rounded ${lit('who') ? 'wished-flash' : ''}`}>{stack(v => v.who)}</div>
           </div>
-          <div className={`text-[12px] leading-snug text-stone-500 mb-2 rounded ${flash.has('who') ? 'wished-flash' : ''}`} style={fade('who', serif)}>{stack(x => <>{x.who}, two weeks in August</>)}</div>
-          {row('morning', 'Morning')}
-          {row('midday', 'Midday')}
-          {row('evening', 'Evening')}
-          <div className={`mt-3 px-3 py-2.5 rounded ${flash.has('why') ? 'wished-flash' : ''}`} style={fade('why', { background: 'rgba(154,123,46,0.07)', borderLeft: '2px solid #c9a94e', transform: shown.has('why') ? 'none' : 'translateY(10px)' })}>
-            <div className="flex items-center gap-1.5 mb-1">
-              <WishStar size={12} />
-              <span className="text-[10px] tracking-[0.16em] uppercase" style={{ ...sans, color: '#7b6224' }}>Why Magic Kingdom today</span>
+          <div className="shrink-0 text-right">
+            <div className={`${label} text-stone-900`}>Day {view.dayNo}</div>
+            <div className="text-[12px] text-stone-500">{view.date}</div>
+          </div>
+        </div>
+        {row('morning', 'Morning')}
+        {row('afternoon', 'Afternoon')}
+        {row('evening', 'Evening')}
+        <div key={keyFor('why')} className={`mt-1 px-3 py-2 rounded-lg text-[13.5px] leading-snug text-stone-700 ${lit('why') ? 'wished-flash' : ''}`}
+          style={{ background: '#f8f0dd', border: '1px solid #eadcb8' }}>
+          {stack(v => <><span style={{ color: '#9a7b2e' }}>✦ </span><strong className="font-bold text-stone-900">Why Wished chose this:</strong> {v.why}</>)}
+        </div>
+        <div className="mt-3 flex items-baseline justify-between gap-3 mb-2">
+          <div className="text-[13px] font-bold text-stone-700">Your holiday at a glance</div>
+          <div className="text-[12px] text-stone-500">Two weeks in August</div>
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {view.glance.map(g => (
+            <div key={g.n} className="rounded-lg px-1.5 py-2 text-center" style={{ background: g.here ? '#1c1917' : '#f4efe4', color: g.here ? '#f4f1ea' : '#57534e' }}>
+              <div className="text-[10px] tracking-[0.1em] uppercase font-bold" style={{ color: g.here ? '#e0c98b' : '#9a7b2e' }}>Day {g.n}</div>
+              <div className="text-[12px] font-semibold leading-tight">{g.park}</div>
             </div>
-            {stack(x => x.why.map((w, k) => <p key={k} className={`text-[12px] text-stone-700 leading-snug ${k ? 'mt-1.5' : ''}`} style={serif}>{w}</p>))}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5" style={fade('chips')}>
-            {v.chips.map(([n, pk]) => {
-              const tone = dayTone(pk);
-              const here = Number(n) === v.dayNo;
-              return (
-                <span key={n} className="text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap" style={{ ...sans, border: `1px solid ${tone.edge}`, background: here ? tone.open : tone.closed, color: tone.ink, fontWeight: here ? 600 : 400 }}>{n} · {dayLabel(pk)}</span>
-              );
-            })}
-            <span className="text-[10.5px] text-stone-500 italic" style={serif}>and {v.more} more days</span>
-          </div>
+          ))}
         </div>
-        <button type="button" onClick={onBuild} className="mt-4 min-h-[36px] text-[11px] tracking-[0.16em] uppercase" style={{ ...sans, color: '#7b6224' }}>
-          Build your own plan →
-        </button>
+        <div className="mt-2 flex items-center justify-between gap-3 flex-wrap">
+          <div className="text-[12px] text-stone-500">and {view.more} more days. Yours is built from your dates, hotel and pace.</div>
+          <button type="button" onClick={onBuild} className="text-[12px] tracking-[0.12em] uppercase font-bold min-h-[36px]" style={{ color: '#7b6224' }}>Build yours →</button>
+        </div>
       </div>
     </div>
   );
 }
 
 function Intro({ onStart, onStartWith = null }) {
-  const [tryWho, setTryWho] = useState(TRY_SCENES[0][0]);
-  const [tryRides, setTryRides] = useState(TRY_SCENES[0][1]);
+  const [tryFam, setTryFam] = useState(TRY_ORDER[0]);
   const [touched, setTouched] = useState(false);
   const startWithPicks = () => {
-    track('hero_try_build_clicked', { who: tryWho, rides: tryRides });
-    if (onStartWith) onStartWith({ party: TRY_PARTY[tryWho], intensity: tryIntensity(tryWho, tryRides) });
+    track('hero_try_build_clicked', { family: tryFam });
+    const f = TRY_FAMILIES[tryFam];
+    if (onStartWith) onStartWith({ party: f.party, intensity: f.intensity });
     else onStart();
   };
   const CTA = (
     <>
       <button
         onClick={touched ? startWithPicks : onStart}
-        className="w-full sm:w-auto px-10 py-4 text-sm tracking-[0.2em] uppercase transition-transform hover:-translate-y-0.5"
-        style={{ fontFamily: 'Helvetica, Arial, sans-serif', background: '#1c1917', color: '#f4f1ea', borderRadius: '12px', boxShadow: '0 3px 0 rgba(109,87,32,0.9), 0 14px 26px -8px rgba(28,25,23,0.42)' }}
+        className="w-full sm:w-auto px-10 py-4 text-sm tracking-[0.18em] uppercase font-bold transition-transform hover:-translate-y-0.5"
+        style={{ fontFamily: 'var(--font-wished)', background: '#1c1917', color: '#f4f1ea', borderRadius: '12px', boxShadow: '0 3px 0 rgba(109,87,32,0.9), 0 14px 26px -8px rgba(28,25,23,0.42)' }}
       >
         Build my plan, free
       </button>
-      <div className="mt-4 text-xs tracking-[0.1em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+      <div className="mt-4 text-xs tracking-[0.1em] uppercase text-stone-500 font-semibold" style={{ fontFamily: 'var(--font-wished)' }}>
         No sign-up to start &middot; Takes minutes
       </div>
     </>
@@ -834,38 +749,36 @@ function Intro({ onStart, onStartWith = null }) {
 
   return (
     <div>
-      <div className="mb-20">
-        <div className="text-xs tracking-[0.28em] uppercase mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
-          Free Walt Disney World planner for UK families
+      <div className="mb-20 grid gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-14 lg:items-center">
+        <div>
+          <div className="text-xs tracking-[0.26em] uppercase mb-3 font-bold" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
+            Free Walt Disney World planner for UK families
+          </div>
+          <h1 className="text-[1.75rem] leading-[1.12] md:text-5xl md:leading-[1.08] text-stone-900 font-extrabold mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
+            Walt Disney World, planned around your family. In minutes.
+          </h1>
+          <p className="text-sm md:text-lg text-stone-600 max-w-xl leading-relaxed mb-5">
+            A day-by-day plan for your dates, your children's ages and your pace. For UK families, from a few nights to three weeks. No spreadsheets, no guesswork.
+          </p>
+          <div>{CTA}</div>
         </div>
-        <h1 className="text-[1.6rem] leading-[1.12] md:text-5xl md:leading-[1.08] text-stone-900 mb-3" style={{ fontFamily: 'Georgia, serif' }}>
-          Walt Disney World, planned around your family. In minutes.
-        </h1>
-        <p className="text-sm md:text-lg text-stone-600 max-w-xl leading-relaxed mb-5">
-          A day-by-day plan for your dates, your children's ages and your pace. For UK families, from a few nights to three weeks. No spreadsheets, no guesswork.
-        </p>
-
-        <div className="mb-8">{CTA}</div>
-
-        <TryPlanCard
-          onAuto={(w, r) => { setTryWho(w); setTryRides(r); }}
-          onWho={(v) => { setTryWho(v); setTouched(true); track('hero_try_changed', { who: v, rides: tryRides }); }}
-          onRides={(v) => { setTryRides(v); setTouched(true); track('hero_try_changed', { who: tryWho, rides: v }); }}
-          onBuild={touched ? startWithPicks : () => { track('hero_card_build_clicked'); onStart(); }} />
-        <p className="text-xs md:text-[13px] text-stone-500 max-w-sm mb-5 flex items-start gap-2 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>
-          <span style={{ color: '#9a7b2e' }}>✦</span>
-          <span>Watch the plan change with each family. Yours is built from all your answers: your dates, your hotel, when you land and how you like to do things.</span>
-        </p>
+        <div>
+          <TryPlanCard
+            onAuto={(v) => setTryFam(v)}
+            onPick={(v) => { setTryFam(v); setTouched(true); track('hero_try_changed', { family: v }); }}
+            onBuild={touched ? startWithPicks : () => { track('hero_card_build_clicked'); onStart(); }} />
+        </div>
       </div>
 
+      <div className="max-w-3xl">
       <div className="border-t border-stone-300 pt-16 mb-20">
-        <div className="text-xs tracking-[0.3em] uppercase mb-8" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>How it works</div>
+        <div className="text-xs tracking-[0.3em] uppercase mb-8" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>How it works</div>
         <div className="space-y-6 max-w-xl">
           {[['1', 'Tell us about your trip.', 'Your dates, who is coming, your resort and pace.'], ['2', 'Get your Wished strategy.', 'We turn it into a smart, ordered plan \u2014 not a generic schedule.'], ['3', 'Save your day-by-day plan.', 'Yours to keep, tweak and follow.']].map(([n, t, s]) => (
             <div key={n} className="flex gap-4">
-              <div className="shrink-0 text-lg" style={{ fontFamily: 'Georgia, serif', color: '#9a7b2e' }}>{n}</div>
+              <div className="shrink-0 text-lg" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>{n}</div>
               <div>
-                <div className="text-stone-900 text-lg" style={{ fontFamily: 'Georgia, serif' }}>{t}</div>
+                <div className="text-stone-900 text-lg" style={{ fontFamily: 'var(--font-wished)' }}>{t}</div>
                 <div className="text-stone-600 text-sm leading-relaxed">{s}</div>
               </div>
             </div>
@@ -874,7 +787,7 @@ function Intro({ onStart, onStartWith = null }) {
       </div>
 
       <div className="border-t border-stone-300 pt-16 mb-20">
-        <p className="text-2xl md:text-3xl text-stone-800 italic leading-snug max-w-2xl mb-6" style={{ fontFamily: 'Georgia, serif' }}>
+        <p className="text-2xl md:text-3xl text-stone-800 italic leading-snug max-w-2xl mb-6" style={{ fontFamily: 'var(--font-wished)' }}>
           The Disney trip you won&rsquo;t second-guess.
         </p>
         <p className="text-stone-700 max-w-2xl leading-relaxed">
@@ -883,36 +796,37 @@ function Intro({ onStart, onStartWith = null }) {
       </div>
 
       <div className="border-t border-stone-300 pt-16 mb-20">
-        <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>What you get</div>
+        <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>What you get</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 max-w-xl">
           {['A park order that actually works', 'Built-in rest days', 'Lightning Lane guidance', 'A full day-by-day plan', 'The non-obvious local tips'].map(item => (
             <div key={item} className="flex items-center gap-2 text-stone-700">
               <Check size={14} style={{ color: '#9a7b2e' }} />
-              <span style={{ fontFamily: 'Georgia, serif' }}>{item}</span>
+              <span style={{ fontFamily: 'var(--font-wished)' }}>{item}</span>
             </div>
           ))}
         </div>
       </div>
 
       <div className="border-t border-stone-300 pt-16 mb-20">
-        <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>Who this is for</div>
+        <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>Who this is for</div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
           <div>
-            <div className="text-sm tracking-[0.2em] uppercase text-stone-900 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontWeight: 600 }}>The right fit</div>
+            <div className="text-sm tracking-[0.2em] uppercase text-stone-900 mb-3" style={{ fontFamily: 'var(--font-wished)', fontWeight: 600 }}>The right fit</div>
             <p className="text-stone-700 leading-relaxed">First-timers, or families who have been once and want to do it properly next time. We make the calls that aren&rsquo;t obvious &mdash; which park on which day, when Lightning Lane earns its keep, what to book and what to skip.</p>
           </div>
           <div>
-            <div className="text-sm tracking-[0.2em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontWeight: 600 }}>The wrong fit</div>
+            <div className="text-sm tracking-[0.2em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)', fontWeight: 600 }}>The wrong fit</div>
             <p className="text-stone-600 leading-relaxed">Annual passholders and regular visitors who already know their way around. You&rsquo;ve got your own rhythm &mdash; this is built for people doing it for the first time.</p>
           </div>
         </div>
       </div>
 
       <div className="border-t border-stone-300 pt-16 text-center">
-        <p className="text-stone-600 mb-6 max-w-md mx-auto italic" style={{ fontFamily: 'Georgia, serif' }}>
+        <p className="text-stone-600 mb-6 max-w-md mx-auto italic" style={{ fontFamily: 'var(--font-wished)' }}>
           Wish it. We&rsquo;ll plan the rest.
         </p>
         {CTA}
+      </div>
       </div>
     </div>
   );
@@ -923,11 +837,11 @@ function StepHeader({ icon: Icon, eyebrow, title, sub }) {
     <div className="mb-10">
       <div className="flex items-center gap-3 mb-4">
         <Icon size={18} strokeWidth={1.5} style={{ color: '#9a7b2e' }} />
-        <div className="text-xs tracking-[0.3em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+        <div className="text-xs tracking-[0.3em] uppercase" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
           {eyebrow}
         </div>
       </div>
-      <h2 className="text-3xl md:text-4xl text-stone-900 font-normal italic mb-3 leading-tight">
+      <h2 className="text-3xl md:text-4xl text-stone-900 font-bold mb-3 leading-tight">
         {title}
       </h2>
       {sub && <p className="text-stone-600 leading-relaxed max-w-lg">{sub}</p>}
@@ -948,7 +862,7 @@ function DatesStep({ dates, arrival, onRange, onArrival }) {
       <StepHeader icon={Calendar} eyebrow="Question 1" title="When are you going?" sub="We'll cross-reference crowd levels, special events, and any park early-closures across these dates." />
       <RangeCalendar start={dates.start} end={dates.end} onRangeChange={onRange} />
       <div className="mt-10">
-        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
           What time do you arrive on Day 1?
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -961,7 +875,7 @@ function DatesStep({ dates, arrival, onRange, onArrival }) {
                 background: arrival === o.v ? '#1c1917' : '#fafaf9',
                 color: arrival === o.v ? '#f4f1ea' : '#1c1917',
                 borderColor: arrival === o.v ? '#1c1917' : '#d6d3d1',
-                fontFamily: 'Georgia, serif',
+                fontFamily: 'var(--font-wished)',
                 fontSize: '0.9rem',
               }}
             >
@@ -1023,12 +937,12 @@ function RangeCalendar({ start, end, onRangeChange }) {
 
     return (
       <div className="flex-1">
-        <div className="text-center text-sm tracking-[0.15em] uppercase text-stone-700 mb-4" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+        <div className="text-center text-sm tracking-[0.15em] uppercase text-stone-700 mb-4" style={{ fontFamily: 'var(--font-wished)' }}>
           {monthDate.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
         </div>
         <div className="grid grid-cols-7 gap-y-1 mb-2">
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, idx) => (
-            <div key={idx} className="text-center text-xs text-stone-400" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{d}</div>
+            <div key={idx} className="text-center text-xs text-stone-400" style={{ fontFamily: 'var(--font-wished)' }}>{d}</div>
           ))}
         </div>
         <div className="grid grid-cols-7 gap-y-1">
@@ -1047,7 +961,7 @@ function RangeCalendar({ start, end, onRangeChange }) {
                   disabled={isPast}
                   className="w-9 h-9 flex items-center justify-center text-sm transition-all"
                   style={{
-                    fontFamily: 'Georgia, serif',
+                    fontFamily: 'var(--font-wished)',
                     cursor: isPast ? 'default' : 'pointer',
                     background: isEdge ? '#9a7b2e' : inRange ? '#e8ddc2' : 'transparent',
                     color: isPast ? '#d6d3d1' : isEdge ? '#f4f1ea' : '#1c1917',
@@ -1071,20 +985,20 @@ function RangeCalendar({ start, end, onRangeChange }) {
       {/* Summary bar */}
       <div className="grid grid-cols-3 gap-4 mb-8 pb-6 border-b border-stone-300">
         <div>
-          <div className="text-xs tracking-[0.2em] uppercase text-stone-400 mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Arrival</div>
-          <div className="text-lg text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>
+          <div className="text-xs tracking-[0.2em] uppercase text-stone-400 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>Arrival</div>
+          <div className="text-lg text-stone-900" style={{ fontFamily: 'var(--font-wished)' }}>
             {startDate ? startDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
           </div>
         </div>
         <div>
-          <div className="text-xs tracking-[0.2em] uppercase text-stone-400 mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Departure</div>
-          <div className="text-lg text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>
+          <div className="text-xs tracking-[0.2em] uppercase text-stone-400 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>Departure</div>
+          <div className="text-lg text-stone-900" style={{ fontFamily: 'var(--font-wished)' }}>
             {endDate ? endDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
           </div>
         </div>
         <div>
-          <div className="text-xs tracking-[0.2em] uppercase text-stone-400 mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Nights</div>
-          <div className="text-lg text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>
+          <div className="text-xs tracking-[0.2em] uppercase text-stone-400 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>Nights</div>
+          <div className="text-lg text-stone-900" style={{ fontFamily: 'var(--font-wished)' }}>
             {nights !== null ? nights : '—'}
           </div>
         </div>
@@ -1095,7 +1009,7 @@ function RangeCalendar({ start, end, onRangeChange }) {
         <button onClick={prevMonth} className="w-9 h-9 flex items-center justify-center border border-stone-300 text-stone-600 hover:bg-stone-900 hover:text-stone-50 transition-colors">
           <ChevronLeft size={16} />
         </button>
-        <div className="text-xs tracking-[0.2em] uppercase text-stone-400" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+        <div className="text-xs tracking-[0.2em] uppercase text-stone-400" style={{ fontFamily: 'var(--font-wished)' }}>
           {!startDate ? 'Pick your arrival date' : !endDate ? 'Now pick your departure' : 'Tap a new arrival date to change'}
         </div>
         <button onClick={nextMonth} className="w-9 h-9 flex items-center justify-center border border-stone-300 text-stone-600 hover:bg-stone-900 hover:text-stone-50 transition-colors">
@@ -1134,11 +1048,11 @@ function PartyStep({ party, onChange }) {
 function Counter({ label, sub, value, onChange }) {
   return (
     <div className="border border-stone-300 p-5 bg-stone-50/50">
-      <div className="text-sm tracking-wider uppercase text-stone-700 mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{label}</div>
-      <div className="text-xs text-stone-500 mb-4" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{sub}</div>
+      <div className="text-sm tracking-wider uppercase text-stone-700 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>{label}</div>
+      <div className="text-xs text-stone-500 mb-4" style={{ fontFamily: 'var(--font-wished)' }}>{sub}</div>
       <div className="flex items-center justify-between">
         <button onClick={() => onChange(Math.max(0, value - 1))} className="w-8 h-8 flex items-center justify-center border border-stone-400 text-stone-700 hover:bg-stone-900 hover:text-stone-50 transition-colors">−</button>
-        <div className="text-3xl text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>{value}</div>
+        <div className="text-3xl text-stone-900" style={{ fontFamily: 'var(--font-wished)' }}>{value}</div>
         <button onClick={() => onChange(value + 1)} className="w-8 h-8 flex items-center justify-center border border-stone-400 text-stone-700 hover:bg-stone-900 hover:text-stone-50 transition-colors">+</button>
       </div>
     </div>
@@ -1152,10 +1066,10 @@ function DaysStep({ value, onChange, max = 21, freeDays = null, onFreeDays = () 
     <div>
       <StepHeader icon={Clock} eyebrow="Question 3" title="How many days in the parks?" sub="Not your full trip — just the days you'll have park tickets for." />
       <div className="border border-stone-300 p-6 bg-stone-50/50">
-        <div className="text-xs tracking-[0.2em] uppercase text-stone-500 mb-4" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Park days</div>
+        <div className="text-xs tracking-[0.2em] uppercase text-stone-500 mb-4" style={{ fontFamily: 'var(--font-wished)' }}>Park days</div>
         <div className="flex items-center gap-5">
           <button onClick={() => onChange(Math.max(2, days - 1))} className="w-12 h-12 flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">−</button>
-          <div className="text-4xl text-stone-900 min-w-[3.5rem] text-center" style={{ fontFamily: 'Georgia, serif' }}>{days}</div>
+          <div className="text-4xl text-stone-900 min-w-[3.5rem] text-center" style={{ fontFamily: 'var(--font-wished)' }}>{days}</div>
           <button onClick={() => onChange(Math.min(max, days + 1))} className="w-12 h-12 flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">+</button>
         </div>
         <p className="text-sm text-stone-500 mt-5 leading-relaxed max-w-md">
@@ -1164,7 +1078,7 @@ function DaysStep({ value, onChange, max = 21, freeDays = null, onFreeDays = () 
       </div>
       {otherDays > 0 && (
         <div className="mt-8">
-          <div className="text-stone-900 text-lg mb-1" style={{ fontFamily: 'Georgia, serif' }}>
+          <div className="text-stone-900 text-lg mb-1" style={{ fontFamily: 'var(--font-wished)' }}>
             That leaves {otherDays} {otherDays === 1 ? 'day' : 'days'} without theme park tickets. Where do you want {otherDays === 1 ? 'it' : 'them'}?
           </div>
           <p className="text-sm text-stone-500 mb-4">Any rest or water park days you choose later come out of these.</p>
@@ -1235,12 +1149,12 @@ function PropertyStep({ property, resort, transport, onProperty, onResort, onTra
       </div>
       {property === 'on' && (
         <div>
-          <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Which resort?</div>
+          <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>Which resort?</div>
           <select
             value={resort}
             onChange={e => onResort(e.target.value)}
             className="w-full bg-transparent border-b border-stone-400 pb-2 text-lg text-stone-900 focus:outline-none focus:border-stone-900"
-            style={{ fontFamily: 'Georgia, serif' }}
+            style={{ fontFamily: 'var(--font-wished)' }}
           >
             <option value="">Select your resort…</option>
             {resorts.map(r => <option key={r} value={r}>{r}</option>)}
@@ -1249,7 +1163,7 @@ function PropertyStep({ property, resort, transport, onProperty, onResort, onTra
       )}
       {property === 'off' && (
         <div>
-          <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>How are you getting to the parks?</div>
+          <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>How are you getting to the parks?</div>
           <div className="space-y-3">
             {transportOpts.map(o => <SelectCard key={o.v} selected={transport === o.v} onClick={() => onTransport(o.v)} title={o.label} sub={o.sub} />)}
           </div>
@@ -1308,13 +1222,13 @@ function ExtrasStep({ hopper, evenings, onHopper, onEvenings }) {
     <div>
       <StepHeader icon={Compass} eyebrow="Question 9" title="A couple more" sub="Park hopper, and how late the party can stay out." />
       <div className="mb-10">
-        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Park hopper?</div>
+        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>Park hopper?</div>
         <div className="space-y-3">
           {hopperOpts.map(o => <SelectCard key={o.v} selected={hopper === o.v} onClick={() => onHopper(o.v)} title={o.label} sub={o.sub} />)}
         </div>
       </div>
       <div>
-        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Evenings — how late can you stay?</div>
+        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>Evenings — how late can you stay?</div>
         <div className="space-y-3">
           {eveningsOpts.map(o => <SelectCard key={o.v} selected={evenings === o.v} onClick={() => onEvenings(o.v)} title={o.label} sub={o.sub} />)}
         </div>
@@ -1340,14 +1254,14 @@ function RestDaysStep({ restDays, restDayType, onRestDays, onRestDayType }) {
     <div>
       <StepHeader icon={Sparkles} eyebrow="Question 10" title="How do you like to recharge?" sub="On longer trips, planned breaks make the difference between a good trip and a holiday everyone needs to recover from." />
       <div className={restDays && restDays !== 'none' ? 'mb-10' : ''}>
-        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Do you want rest days built in?</div>
+        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>Do you want rest days built in?</div>
         <div className="space-y-3">
           {restOpts.map(o => <SelectCard key={o.v} selected={restDays === o.v} onClick={() => onRestDays(o.v)} title={o.label} sub={o.sub} />)}
         </div>
       </div>
       {restDays && restDays !== 'none' && (
         <div>
-          <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>What kind of rest day?</div>
+          <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>What kind of rest day?</div>
           <div className="space-y-3">
             {typeOpts.map(o => <SelectCard key={o.v} selected={restDayType === o.v} onClick={() => onRestDayType(o.v)} title={o.label} sub={o.sub} />)}
           </div>
@@ -1401,7 +1315,7 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
         sub="Disney has two — Typhoon Lagoon and Blizzard Beach. Disney closes one at a time for refurbishment, usually in the cooler months. Typhoon Lagoon reopens on 27 January 2027, when Blizzard Beach closes for its turn."
       />
       <div className="mb-10">
-        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+        <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
           Are you interested in a water park day?
         </div>
         <div className="space-y-3">
@@ -1412,7 +1326,7 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
       {(interest === 'yes' || interest === 'maybe') && (
         <>
           <div className="mb-10">
-            <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+            <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
               How many water park days?
             </div>
             <div className="space-y-3">
@@ -1421,7 +1335,7 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
           </div>
 
           <div>
-            <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+            <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
               Which is open during your trip?
             </div>
             <div className="space-y-3">
@@ -1445,9 +1359,9 @@ function SelectCard({ selected, onClick, title, sub }) {
         borderColor: selected ? '#1c1917' : '#d6d3d1',
       }}
     >
-      <div className="text-base mb-1" style={{ fontFamily: 'Georgia, serif' }}>{title}</div>
+      <div className="text-base mb-1" style={{ fontFamily: 'var(--font-wished)' }}>{title}</div>
       {sub && <div className="text-sm leading-relaxed" style={{
-        fontFamily: 'Helvetica, Arial, sans-serif',
+        fontFamily: 'var(--font-wished)',
         color: selected ? '#d6d3d1' : '#78716c',
       }}>{sub}</div>}
     </button>
@@ -1464,7 +1378,7 @@ function SelectCard({ selected, onClick, title, sub }) {
 // block flow, so it holds up in Safari (which ignores the landscape setting) as well as Chrome.
 function PrintablePlan({ answers, days, pinnedDays = {} }) {
   return (
-    <div className="one-page-print" style={{ fontFamily: 'Georgia, serif', color: '#1c1917', padding: '0' }}>
+    <div className="one-page-print" style={{ fontFamily: 'var(--font-wished)', color: '#1c1917', padding: '0' }}>
       <PrintableOnePagePlan answers={answers} days={days} />
       <PrintBeforeYouGo answers={answers} days={days} />
       <PrintDayByDay answers={answers} days={days} pinnedDays={pinnedDays} />
@@ -1472,7 +1386,7 @@ function PrintablePlan({ answers, days, pinnedDays = {} }) {
   );
 }
 
-const PRINT_SANS = { fontFamily: 'Helvetica, Arial, sans-serif' };
+const PRINT_SANS = { fontFamily: 'var(--font-wished)' };
 const printFmtDay = (d) => d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 const printCrowd = (c) => c == null ? null : (c <= 3 ? ['#65a30d', 'Quieter'] : c <= 5 ? ['#a16207', 'Moderate'] : c <= 7 ? ['#c2410c', 'Busy'] : ['#9a4034', 'Peak']);
 
@@ -1640,7 +1554,7 @@ function PrintableOnePagePlan({ answers, days }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', maxWidth: '50%', justifyContent: 'flex-end' }}>
           {chips.slice(0, 6).map((c, i) => (
-            <span key={i} style={{ fontSize: '9px', fontFamily: 'Helvetica, Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.4px', border: '1px solid #d6cdb8', borderRadius: '3px', padding: '4px 8px', color: '#57534e', background: '#faf6ec' }}>
+            <span key={i} style={{ fontSize: '9px', fontFamily: 'var(--font-wished)', textTransform: 'uppercase', letterSpacing: '0.4px', border: '1px solid #d6cdb8', borderRadius: '3px', padding: '4px 8px', color: '#57534e', background: '#faf6ec' }}>
               <span style={{ color: '#9a7b2e' }}>{c.label}:</span> {c.value}
             </span>
           ))}
@@ -1656,15 +1570,15 @@ function PrintableOnePagePlan({ answers, days }) {
             <div key={i} style={{ border: '1px solid #e2dccd', borderTop: `4px solid ${parkInk(d.park)}`, borderRadius: '3px', padding: '9px 10px', background: '#fff', minHeight: '165px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <span style={{ fontSize: '13px', fontWeight: 'bold' }}>Day {i + 1}</span>
-                <span style={{ fontSize: '8.5px', color: '#a8a29e', fontFamily: 'Helvetica, Arial, sans-serif' }}>{fmtDay(d.date)}</span>
+                <span style={{ fontSize: '8.5px', color: '#a8a29e', fontFamily: 'var(--font-wished)' }}>{fmtDay(d.date)}</span>
               </div>
               <div style={{ fontSize: '13px', color: parkInk(d.park), fontWeight: 'bold', margin: '5px 0 6px', lineHeight: 1.1 }}>{dayLabel(d.park, answers)}</div>
-              <div style={{ fontSize: '10.5px', lineHeight: 1.55, color: '#44403c', fontFamily: 'Helvetica, Arial, sans-serif', flex: 1 }}>
+              <div style={{ fontSize: '10.5px', lineHeight: 1.55, color: '#44403c', fontFamily: 'var(--font-wished)', flex: 1 }}>
                 <div style={{ marginBottom: '2px' }}><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>AM</span> {s.am.label}</div>
                 <div style={{ marginBottom: '2px' }}><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>MID</span> {s.mid.label}</div>
                 <div><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>EVE</span> {s.eve.label}</div>
               </div>
-              <div style={{ display: 'flex', gap: '7px', alignItems: 'center', marginTop: '6px', fontSize: '9px', fontFamily: 'Helvetica, Arial, sans-serif' }}>
+              <div style={{ display: 'flex', gap: '7px', alignItems: 'center', marginTop: '6px', fontSize: '9px', fontFamily: 'var(--font-wished)' }}>
                 {s.ll && <span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>&#9889; LL</span>}
                 {cc && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#78716c' }}><span style={{ width: '7px', height: '7px', borderRadius: '9px', background: cc, display: 'inline-block' }} />{crowdWord(d.crowd)}</span>}
                 {d.flag && <span style={{ color: '#b45309' }}>&#9873;</span>}
@@ -1680,10 +1594,10 @@ function PrintableOnePagePlan({ answers, days }) {
             <div style={{ border: '1px solid #e2dccd', borderTop: '4px solid #a8a29e', borderRadius: '3px', padding: '9px 10px', background: '#fff', minHeight: '165px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <span style={{ fontSize: '13px', fontWeight: 'bold' }}>Day {fh.dayNumber}</span>
-                <span style={{ fontSize: '8.5px', color: '#78716c', fontFamily: 'Helvetica, Arial, sans-serif' }}>{fmtDay(fh.date)}</span>
+                <span style={{ fontSize: '8.5px', color: '#78716c', fontFamily: 'var(--font-wished)' }}>{fmtDay(fh.date)}</span>
               </div>
               <div style={{ fontSize: '13px', color: '#57534e', fontWeight: 'bold', margin: '5px 0 6px', lineHeight: 1.1 }}>Flying home</div>
-              <div style={{ fontSize: '10.5px', lineHeight: 1.55, color: '#44403c', fontFamily: 'Helvetica, Arial, sans-serif', flex: 1 }}>
+              <div style={{ fontSize: '10.5px', lineHeight: 1.55, color: '#44403c', fontFamily: 'var(--font-wished)', flex: 1 }}>
                 <div style={{ marginBottom: '2px' }}><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>AM</span> {t.am}</div>
                 <div style={{ marginBottom: '2px' }}><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>MID</span> {t.mid}</div>
                 <div><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>EVE</span> {t.eve}</div>
@@ -1695,7 +1609,7 @@ function PrintableOnePagePlan({ answers, days }) {
 
       <div style={{ display: 'flex', gap: '20px', borderTop: '1px solid #d6d3d1', paddingTop: '10px' }}>
         <div style={{ flex: 2 }}>
-          <div style={{ fontSize: '10.5px', letterSpacing: '2px', textTransform: 'uppercase', color: '#9a7b2e', fontFamily: 'Helvetica, Arial, sans-serif', marginBottom: '5px' }}>Wished recommends</div>
+          <div style={{ fontSize: '10.5px', letterSpacing: '2px', textTransform: 'uppercase', color: '#9a7b2e', fontFamily: 'var(--font-wished)', marginBottom: '5px' }}>Wished recommends</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
             {recs.map((r, i) => (
               <div key={i} style={{ fontSize: '11px', color: '#292524', lineHeight: 1.35 }}><span style={{ color: '#9a7b2e' }}>&#10022;</span> {r.decision}</div>
@@ -1704,7 +1618,7 @@ function PrintableOnePagePlan({ answers, days }) {
         </div>
         {flagged.length > 0 && (
           <div style={{ flex: 1.4 }}>
-            <div style={{ fontSize: '10.5px', letterSpacing: '2px', textTransform: 'uppercase', color: '#9a7b2e', fontFamily: 'Helvetica, Arial, sans-serif', marginBottom: '5px' }}>&#9873; On during your trip</div>
+            <div style={{ fontSize: '10.5px', letterSpacing: '2px', textTransform: 'uppercase', color: '#9a7b2e', fontFamily: 'var(--font-wished)', marginBottom: '5px' }}>&#9873; On during your trip</div>
             {flagged.map((g, i) => (
               <div key={i} style={{ fontSize: '11px', color: '#292524', lineHeight: 1.35, marginBottom: '4px' }}>
                 {g.flag}: <span style={{ color: '#57534e' }}>{g.dates.map(shortDay).join(', ')}</span>
@@ -1712,7 +1626,7 @@ function PrintableOnePagePlan({ answers, days }) {
             ))}
           </div>
         )}
-        <div style={{ flex: 1, fontSize: '8.5px', color: '#78716c', fontFamily: 'Helvetica, Arial, sans-serif', lineHeight: 1.7 }}>
+        <div style={{ flex: 1, fontSize: '8.5px', color: '#78716c', fontFamily: 'var(--font-wished)', lineHeight: 1.7 }}>
           <div style={{ letterSpacing: '1px', textTransform: 'uppercase', color: '#9a7b2e', marginBottom: '3px' }}>Legend</div>
           AM morning · MID midday · EVE evening<br />
           &#9889; Lightning Lane recommended<br />
@@ -1720,7 +1634,7 @@ function PrintableOnePagePlan({ answers, days }) {
         </div>
       </div>
 
-      <div style={{ marginTop: '10px', fontSize: '8.5px', color: '#a8a29e', fontFamily: 'Helvetica, Arial, sans-serif', textAlign: 'center' }}>
+      <div style={{ marginTop: '10px', fontSize: '8.5px', color: '#a8a29e', fontFamily: 'var(--font-wished)', textAlign: 'center' }}>
         Built around your family, hotel, dates, arrival day and pace &nbsp;·&nbsp; The thinking behind it and every day in full follow on the next pages &nbsp;·&nbsp; getwished.com
       </div>
     </section>
@@ -1798,20 +1712,20 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
             key={b.key}
             onClick={b.onClick}
             className="flex items-center gap-1.5 px-3 min-h-[36px] text-[11px] tracking-[0.14em] uppercase transition-colors rounded-full"
-            style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${b.primary ? '#c9a94e' : '#d6cdb8'}`, color: b.primary ? '#7b6224' : '#57534e', background: b.primary ? 'rgba(154,123,46,0.08)' : 'transparent' }}
+            style={{ fontFamily: 'var(--font-wished)', border: `1px solid ${b.primary ? '#c9a94e' : '#d6cdb8'}`, color: b.primary ? '#7b6224' : '#57534e', background: b.primary ? 'rgba(154,123,46,0.08)' : 'transparent' }}
           >
             {b.icon} {b.label}
           </button>
         ))}
       </div>
       <div className="mb-12">
-        <div className="text-xs tracking-[0.4em] uppercase mb-4" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+        <div className="text-xs tracking-[0.4em] uppercase mb-4" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
           Your Wished strategy
         </div>
-        <h1 className="text-4xl md:text-5xl text-stone-900 font-normal italic leading-tight mb-3">
+        <h1 className="text-4xl md:text-5xl text-stone-900 font-extrabold leading-tight mb-3">
           {holidayStyle(answers, days).name}
         </h1>
-        <p className="text-lg text-stone-600 leading-relaxed max-w-2xl italic mb-5" style={{ fontFamily: 'Georgia, serif' }}>
+        <p className="text-lg text-stone-600 leading-relaxed max-w-2xl italic mb-5" style={{ fontFamily: 'var(--font-wished)' }}>
           {holidayStyle(answers, days).blurb}
         </p>
         {(() => {
@@ -1825,7 +1739,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                   <button
                     onClick={() => setShowWhy(v => !v)}
                     className="text-xs tracking-[0.2em] uppercase hover:opacity-70 transition-opacity"
-                    style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}
+                    style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}
                   >
                     {showWhy ? '− Why this plan' : '+ Why this plan'}
                   </button>
@@ -1844,19 +1758,19 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
       </div>
 
       <div className="mb-16">
-        <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+        <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
           Your trip shape
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {tripShape(answers, days).map((c, i) => (
             <div key={i} className="border border-stone-200 bg-stone-50/40 px-4 py-3">
-              <div className="text-[10px] tracking-[0.15em] uppercase text-stone-400 mb-1.5" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{c.label}</div>
-              <div className="text-stone-900 leading-tight" style={{ fontFamily: 'Georgia, serif' }}>{c.value}</div>
+              <div className="text-[10px] tracking-[0.15em] uppercase text-stone-400 mb-1.5" style={{ fontFamily: 'var(--font-wished)' }}>{c.label}</div>
+              <div className="text-stone-900 leading-tight" style={{ fontFamily: 'var(--font-wished)' }}>{c.value}</div>
             </div>
           ))}
         </div>
         {parkDayNote(answers, days) && (
-          <p className="mt-4 text-sm text-stone-600 leading-relaxed max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>{parkDayNote(answers, days)}</p>
+          <p className="mt-4 text-sm text-stone-600 leading-relaxed max-w-2xl" style={{ fontFamily: 'var(--font-wished)' }}>{parkDayNote(answers, days)}</p>
         )}
       </div>
 
@@ -1865,7 +1779,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
         if (!strategy.length) return null;
         return (
           <div className="mb-16">
-            <div className="text-xs tracking-[0.3em] uppercase mb-6 print-head" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+            <div className="text-xs tracking-[0.3em] uppercase mb-6 print-head" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
               Wished recommends
             </div>
             <div className="space-y-6">
@@ -1873,21 +1787,21 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                 <div key={i} className="flex gap-4">
                   <div className="shrink-0 mt-1.5"><WishStar size={16} /></div>
                   <div>
-                    <div className="text-xl md:text-2xl text-stone-900 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>{s.decision}</div>
+                    <div className="text-xl md:text-2xl text-stone-900 leading-snug" style={{ fontFamily: 'var(--font-wished)' }}>{s.decision}</div>
                     <p className="text-stone-600 leading-relaxed mt-1.5 max-w-xl">{s.why}</p>
                     {s.buyList && (
                       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5 max-w-xl">
                         <div>
-                          <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Buy Lightning Lane on</div>
+                          <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-2" style={{ fontFamily: 'var(--font-wished)' }}>Buy Lightning Lane on</div>
                           <ul className="space-y-1">
-                            {s.buyList.map((x, j) => <li key={j} className="text-stone-800" style={{ fontFamily: 'Georgia, serif' }}>{x}</li>)}
+                            {s.buyList.map((x, j) => <li key={j} className="text-stone-800" style={{ fontFamily: 'var(--font-wished)' }}>{x}</li>)}
                           </ul>
                         </div>
                         {s.skipList && s.skipList.length > 0 && (
                           <div>
-                            <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Skip it on</div>
+                            <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-2" style={{ fontFamily: 'var(--font-wished)' }}>Skip it on</div>
                             <ul className="space-y-1">
-                              {s.skipList.map((x, j) => <li key={j} className="text-stone-500" style={{ fontFamily: 'Georgia, serif' }}>{x}</li>)}
+                              {s.skipList.map((x, j) => <li key={j} className="text-stone-500" style={{ fontFamily: 'var(--font-wished)' }}>{x}</li>)}
                             </ul>
                           </div>
                         )}
@@ -1906,7 +1820,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
         if (!teaser.length) return null;
         return (
           <div className="mb-16 border border-stone-200 bg-stone-50/40 px-6 py-6">
-            <div className="text-base text-stone-900 mb-4" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>A few things we'd want you to know before you go</div>
+            <div className="text-base text-stone-900 mb-4" style={{ fontFamily: 'var(--font-wished)', fontStyle: 'italic' }}>A few things we'd want you to know before you go</div>
             <ul className="space-y-2.5 mb-5">
               {teaser.map((t, i) => (
                 <li key={i} className="text-stone-700 leading-snug flex gap-2.5 max-w-2xl">
@@ -1918,7 +1832,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
             <button
               onClick={() => { if (typeof document !== 'undefined') { const el = document.getElementById('non-obvious-stuff'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}
               className="text-xs tracking-[0.18em] uppercase hover:opacity-70 transition-opacity"
-              style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}
+              style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}
             >
               See all Wished tips ↓
             </button>
@@ -1931,13 +1845,13 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
         if (!warnings.length) return null;
         return (
           <div className="mb-16">
-            <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+            <div className="text-xs tracking-[0.3em] uppercase mb-6" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
               Watch out for
             </div>
             <div className="space-y-4">
               {warnings.map((w, i) => (
                 <div key={i} className="border-l-2 pl-4" style={{ borderColor: '#d8d1c2' }}>
-                  <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{w.title}</div>
+                  <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>{w.title}</div>
                   <p className="text-stone-700 leading-relaxed max-w-2xl">{w.body}</p>
                 </div>
               ))}
@@ -1951,13 +1865,13 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
           The scannable rows replace the old separate at-a-glance grid. */}
       <div id="at-a-glance" />
       <div id="day-by-day" className="plan-summary mb-12">
-        <div className="text-xs tracking-[0.4em] uppercase mb-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+        <div className="text-xs tracking-[0.4em] uppercase mb-2" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
           Your Wished plan
         </div>
-        <p className="text-sm text-stone-500 mb-5 max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>
+        <p className="text-sm text-stone-500 mb-5 max-w-2xl" style={{ fontFamily: 'var(--font-wished)' }}>
           Your whole trip, day by day — the scannable version of your plan.
         </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-3 text-[11px] tracking-[0.12em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-3 text-[11px] tracking-[0.12em] uppercase text-stone-500" style={{ fontFamily: 'var(--font-wished)' }}>
           <span>Tap any day for the detail</span>
           <span className="inline-flex items-center gap-2">
             Crowds:
@@ -1990,28 +1904,28 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                     <div className="flex-1 min-w-0">
                       {/* line 1: day, date, crowd, markers */}
                       <div className="flex items-center gap-2.5 flex-wrap mb-1">
-                        <span className="text-xs tracking-[0.2em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+                        <span className="text-xs tracking-[0.2em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'var(--font-wished)' }}>
                           Day {i + 1}{d.date ? ` · ${d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}
                         </span>
                         {crowdColour && <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: crowdColour }} title={`Crowd forecast: ${crowdWord}`} aria-label={`Crowd forecast: ${crowdWord}`} role="img" />}
                         {d.llmp === true && (
-                          <span className="text-[10px] px-1.5 py-0.5 tracking-wider uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', background: '#f0e9d6', color: '#9a7b2e', border: '1px solid #d9c89a' }}>
+                          <span className="text-[10px] px-1.5 py-0.5 tracking-wider uppercase" style={{ fontFamily: 'var(--font-wished)', background: '#f0e9d6', color: '#9a7b2e', border: '1px solid #d9c89a' }}>
                             ⚡ Lightning Lane
                           </span>
                         )}
                         {isPinned && (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-stone-200 text-stone-700 tracking-wider uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+                          <span className="text-[10px] px-1.5 py-0.5 bg-stone-200 text-stone-700 tracking-wider uppercase" style={{ fontFamily: 'var(--font-wished)' }}>
                             Changed
                           </span>
                         )}
                         {d.flag && (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 tracking-wider uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+                          <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 tracking-wider uppercase" style={{ fontFamily: 'var(--font-wished)' }}>
                             ⚑ Event
                           </span>
                         )}
                       </div>
                       {/* line 2: park label */}
-                      <div className="text-xl md:text-2xl italic leading-tight mb-2.5" style={{ fontFamily: 'Georgia, serif', color: tone.ink }}>
+                      <div className="text-xl md:text-2xl font-bold leading-tight mb-2.5" style={{ fontFamily: 'var(--font-wished)', color: tone.ink }}>
                         {dayLabel(d.park, answers)}
                       </div>
                       {/* line 3: AM / MID / EVE chips — the scannable substance */}
@@ -2020,8 +1934,8 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                           const tone = slotTone(slot.kind);
                           return (
                             <span key={labelText} className="inline-flex items-center gap-1.5 min-w-0">
-                              <span className="text-[9px] tracking-[0.15em] uppercase text-stone-400 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{labelText}</span>
-                              <span className="text-xs px-2 py-0.5" style={{ background: tone.bg, color: tone.fg, fontFamily: 'Georgia, serif' }}>{slot.label}</span>
+                              <span className="text-[9px] tracking-[0.15em] uppercase text-stone-400 shrink-0" style={{ fontFamily: 'var(--font-wished)' }}>{labelText}</span>
+                              <span className="text-xs px-2 py-0.5" style={{ background: tone.bg, color: tone.fg, fontFamily: 'var(--font-wished)' }}>{slot.label}</span>
                             </span>
                           );
                         })}
@@ -2030,11 +1944,11 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                     {/* open / close affordance — labelled so it's obviously tappable */}
                     <span className="shrink-0 no-print mt-0.5 flex items-center" style={{ color: '#9a7b2e' }}>
                       {isOpen ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] tracking-[0.12em] uppercase border rounded-sm px-2 py-1 whitespace-nowrap" style={{ fontFamily: 'Helvetica, Arial, sans-serif', borderColor: '#d9c89a' }}>
+                        <span className="inline-flex items-center gap-1 text-[10px] tracking-[0.12em] uppercase border rounded-sm px-2 py-1 whitespace-nowrap" style={{ fontFamily: 'var(--font-wished)', borderColor: '#d9c89a' }}>
                           Close <span className="text-sm leading-none">−</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] tracking-[0.12em] uppercase border rounded-sm px-2 py-1 whitespace-nowrap" style={{ fontFamily: 'Helvetica, Arial, sans-serif', borderColor: '#d9c89a' }}>
+                        <span className="inline-flex items-center gap-1 text-[10px] tracking-[0.12em] uppercase border rounded-sm px-2 py-1 whitespace-nowrap" style={{ fontFamily: 'var(--font-wished)', borderColor: '#d9c89a' }}>
                           View day <span className="text-sm leading-none">+</span>
                         </span>
                       )}
@@ -2045,49 +1959,49 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                 {/* Expanded detail — one day open at a time */}
                 {isOpen && (
                   <div className="px-4 md:px-5 pb-6">
-                    <div className="text-stone-600 leading-snug mb-6 border-t border-stone-200 pt-5" style={{ fontFamily: 'Georgia, serif' }}>
-                      <span className="text-xs tracking-[0.15em] uppercase not-italic mr-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>Today</span>
+                    <div className="text-stone-600 leading-snug mb-6 border-t border-stone-200 pt-5" style={{ fontFamily: 'var(--font-wished)' }}>
+                      <span className="text-xs tracking-[0.15em] uppercase not-italic mr-2" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>Today</span>
                       {priority}
                     </div>
                     {warning && (
-                      <div className="mb-5 p-4 bg-amber-50 border-l-2 border-amber-400 text-sm text-amber-900 leading-relaxed" style={{ fontFamily: 'Georgia, serif' }}>
-                        <div className="not-italic mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', fontWeight: 600 }}>Watch out</div>
+                      <div className="mb-5 p-4 bg-amber-50 border-l-2 border-amber-400 text-sm text-amber-900 leading-relaxed" style={{ fontFamily: 'var(--font-wished)' }}>
+                        <div className="not-italic mb-1" style={{ fontFamily: 'var(--font-wished)', fontSize: '0.65rem', letterSpacing: '0.2em', textTransform: 'uppercase', fontWeight: 600 }}>Watch out</div>
                         {warning}
                       </div>
                     )}
-                    <p className="text-stone-800 leading-relaxed mb-7 italic text-lg" style={{ fontFamily: 'Georgia, serif' }}>{typeof d.rationale === 'object' ? d.rationale.headline : d.rationale}</p>
+                    <p className="text-stone-800 leading-relaxed mb-7 italic text-lg" style={{ fontFamily: 'var(--font-wished)' }}>{typeof d.rationale === 'object' ? d.rationale.headline : d.rationale}</p>
                     {typeof d.rationale === 'object' && (
                       <div className="space-y-6">
                         {d.rationale.morning && (
                           <div>
-                            <div className="text-xs tracking-[0.25em] uppercase text-stone-400 mb-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Morning</div>
+                            <div className="text-xs tracking-[0.25em] uppercase text-stone-400 mb-2" style={{ fontFamily: 'var(--font-wished)' }}>Morning</div>
                             <div className="text-stone-700 leading-relaxed">{d.rationale.morning}</div>
                           </div>
                         )}
                         {d.rationale.afternoon && (
                           <div>
-                            <div className="text-xs tracking-[0.25em] uppercase text-stone-400 mb-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Afternoon</div>
+                            <div className="text-xs tracking-[0.25em] uppercase text-stone-400 mb-2" style={{ fontFamily: 'var(--font-wished)' }}>Afternoon</div>
                             <div className="text-stone-700 leading-relaxed">{d.rationale.afternoon}</div>
                           </div>
                         )}
                         {d.rationale.evening && (
                           <div>
-                            <div className="text-xs tracking-[0.25em] uppercase text-stone-400 mb-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Evening</div>
+                            <div className="text-xs tracking-[0.25em] uppercase text-stone-400 mb-2" style={{ fontFamily: 'var(--font-wished)' }}>Evening</div>
                             <div className="text-stone-700 leading-relaxed">{d.rationale.evening}</div>
                           </div>
                         )}
                       </div>
                     )}
                     {d.flag && (
-                      <div className="inline-block text-xs tracking-wider uppercase px-3 py-1.5 bg-amber-100 text-amber-900 border border-amber-300 mt-5" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+                      <div className="inline-block text-xs tracking-wider uppercase px-3 py-1.5 bg-amber-100 text-amber-900 border border-amber-300 mt-5" style={{ fontFamily: 'var(--font-wished)' }}>
                         ⚑ {d.flag}
                       </div>
                     )}
 
                     {/* Daily tip */}
                     <div className="mt-7 p-4 bg-stone-100/70" style={{ borderLeft: '2px solid #9a7b2e' }}>
-                      <div className="text-xs tracking-[0.2em] uppercase mb-1.5" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>Insider tip{isParkName(d.park) ? ` · ${d.park}` : ''}</div>
-                      <div className="text-stone-700 leading-relaxed text-sm" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>{dailyTip}</div>
+                      <div className="text-xs tracking-[0.2em] uppercase mb-1.5" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>Insider tip{isParkName(d.park) ? ` · ${d.park}` : ''}</div>
+                      <div className="text-stone-700 leading-relaxed text-sm" style={{ fontFamily: 'var(--font-wished)', fontStyle: 'italic' }}>{dailyTip}</div>
                     </div>
 
                     {/* Change controls */}
@@ -2096,21 +2010,21 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                         <button
                           onClick={() => setEditingDay(editingDay === i ? null : i)}
                           className="text-xs tracking-wider uppercase text-stone-500 hover:text-stone-900 transition-colors"
-                          style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
+                          style={{ fontFamily: 'var(--font-wished)' }}
                         >
                           {editingDay === i ? '× Close' : 'Switch this day →'}
                         </button>
                         <button
                           onClick={() => setOpenDay(null)}
                           className="text-xs tracking-wider uppercase text-stone-400 hover:text-stone-700 transition-colors"
-                          style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
+                          style={{ fontFamily: 'var(--font-wished)' }}
                         >
                           − Close day
                         </button>
                       </div>
                       {editingDay === i && (
                         <div className="mt-4 p-5 bg-white border border-stone-300">
-                          <div className="text-xs tracking-[0.2em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+                          <div className="text-xs tracking-[0.2em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
                             Switch Day {i + 1} to:
                           </div>
                           <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
@@ -2123,7 +2037,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                                   background: d.park === opt ? '#1c1917' : '#fafaf9',
                                   color: d.park === opt ? '#f4f1ea' : '#1c1917',
                                   borderColor: d.park === opt ? '#1c1917' : '#d6d3d1',
-                                  fontFamily: 'Georgia, serif',
+                                  fontFamily: 'var(--font-wished)',
                                 }}
                               >
                                 {opt}
@@ -2134,7 +2048,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                             <button
                               onClick={() => clearPin(i)}
                               className="text-xs tracking-wider uppercase text-stone-600 hover:text-stone-900 underline underline-offset-2"
-                              style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
+                              style={{ fontFamily: 'var(--font-wished)' }}
                             >
                               Undo change · let us decide
                             </button>
@@ -2154,25 +2068,25 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
             return (
               <div className="plan-day border border-stone-200 p-4 md:p-5" style={{ borderLeft: `4px solid ${dayTone('Travel day').edge}`, background: dayTone('Travel day').closed }}>
                 <div className="flex items-center gap-2.5 flex-wrap mb-1">
-                  <span className="text-xs tracking-[0.2em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+                  <span className="text-xs tracking-[0.2em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'var(--font-wished)' }}>
                     Day {fh.dayNumber} · {fh.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
                   </span>
                 </div>
-                <div className="text-xl md:text-2xl text-stone-900 italic leading-tight mb-2.5" style={{ fontFamily: 'Georgia, serif' }}>
+                <div className="text-xl md:text-2xl text-stone-900 font-bold leading-tight mb-2.5" style={{ fontFamily: 'var(--font-wished)' }}>
                   Flying home
                 </div>
-                <p className="text-sm text-stone-600 leading-relaxed max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>{t.body}</p>
+                <p className="text-sm text-stone-600 leading-relaxed max-w-2xl" style={{ fontFamily: 'var(--font-wished)' }}>{t.body}</p>
               </div>
             );
           })()}
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[10px] tracking-wide uppercase text-stone-400" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[10px] tracking-wide uppercase text-stone-400" style={{ fontFamily: 'var(--font-wished)' }}>
           <span>AM morning · MID midday · EVE evening</span>
           <span className="inline-flex items-center gap-1">⚡ Lightning Lane recommended</span>
         </div>
         {answers.lightning !== 'none' && (
-          <p className="mt-4 text-sm text-stone-500 leading-relaxed max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>
+          <p className="mt-4 text-sm text-stone-500 leading-relaxed max-w-2xl" style={{ fontFamily: 'var(--font-wished)' }}>
             New to Lightning Lane? <span className="text-stone-600">Multi Pass</span> books ride-skips through the day; <span className="text-stone-600">Single Pass</span> is a paid extra for the biggest headliners. <a href="/lightning-lane" className="underline decoration-stone-300 underline-offset-2 hover:text-stone-900" style={{ color: '#9a7b2e' }}>Read the Lightning Lane guide →</a>
           </p>
         )}
@@ -2184,7 +2098,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
         const parkDays = days.filter(d => ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'].includes(d.park)).length;
         return (
           <div className="mb-12 border-l-2 pl-4 max-w-2xl" style={{ borderColor: '#d8d1c2' }}>
-            <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>A note on your water park days</div>
+            <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>A note on your water park days</div>
             <p className="text-stone-700 leading-relaxed">You asked for {wp.requested} water park {wp.requested === 1 ? 'day' : 'days'}, but on a trip this length that would leave too few days for the four main parks — so we've set {wp.total} and kept {parkDays} theme park {parkDays === 1 ? 'day' : 'days'}. If you'd rather flip that balance, add days to your trip or drop a park day using "Switch this day" below.</p>
           </div>
         );
@@ -2195,7 +2109,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
         if (!(epcotCount >= 3 && answers.property === 'on' && isResortSkyliner(answers.resort))) return null;
         return (
           <div className="mb-12 border-l-2 pl-4 max-w-2xl" style={{ borderColor: '#d8d1c2' }}>
-            <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-1" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Why EPCOT appears often</div>
+            <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>Why EPCOT appears often</div>
             <p className="text-stone-700 leading-relaxed">Because you're staying at {answers.resort}, EPCOT is a low-friction evening park via the Skyliner. We're using it for relaxed evenings rather than loading every day with a full park push — it's a feature of where you're staying, not the planner overusing one park.</p>
           </div>
         );
@@ -2206,17 +2120,17 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
       </div>
 
       <div id="non-obvious-stuff" className="border-t border-stone-300 pt-12 mb-12">
-        <div className="text-xs tracking-[0.3em] uppercase mb-2" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
+        <div className="text-xs tracking-[0.3em] uppercase mb-2" style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e' }}>
           The non-obvious stuff
         </div>
-        <p className="text-sm text-stone-600 mb-10 max-w-xl italic" style={{ fontFamily: 'Georgia, serif' }}>
+        <p className="text-sm text-stone-600 mb-10 max-w-xl italic" style={{ fontFamily: 'var(--font-wished)' }}>
           The small decisions that make a big difference once you're there.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
           {generateTips(answers).map((t, i) => (
             <div key={i}>
-              <div className="text-stone-900 mb-1.5 text-base leading-snug" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>{t.title}</div>
-              <div className="text-sm text-stone-600 leading-relaxed" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{t.body}</div>
+              <div className="text-stone-900 mb-1.5 text-base leading-snug" style={{ fontFamily: 'var(--font-wished)', fontStyle: 'italic' }}>{t.title}</div>
+              <div className="text-sm text-stone-600 leading-relaxed" style={{ fontFamily: 'var(--font-wished)' }}>{t.body}</div>
             </div>
           ))}
         </div>
@@ -2226,21 +2140,21 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
         <button
           onClick={copyLink}
           className="flex items-center gap-2 text-sm tracking-[0.18em] uppercase px-6 py-3 transition-colors"
-          style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e', border: '1px solid #d9c89a', background: '#f9f6ef' }}
+          style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e', border: '1px solid #d9c89a', background: '#f9f6ef' }}
         >
           {copied ? <><Check size={14} /> Link copied</> : <><Copy size={14} /> Copy link</>}
         </button>
         <button
           onClick={printPlan}
           className="flex items-center gap-2 text-sm tracking-[0.18em] uppercase px-6 py-3 transition-colors"
-          style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e', border: '1px solid #d9c89a', background: '#f9f6ef' }}
+          style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e', border: '1px solid #d9c89a', background: '#f9f6ef' }}
         >
           <Printer size={14} /> Print my plan
         </button>
         <button
           onClick={onReset}
           className="flex items-center gap-2 text-sm tracking-[0.18em] uppercase px-6 py-3 transition-colors"
-          style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e', border: '1px solid #d9c89a', background: '#f9f6ef' }}
+          style={{ fontFamily: 'var(--font-wished)', color: '#9a7b2e', border: '1px solid #d9c89a', background: '#f9f6ef' }}
         >
           <RotateCcw size={14} /> Start a new plan
         </button>
@@ -2301,7 +2215,7 @@ function CrowdDot({ level }) {
   const label = level <= 3 ? 'Quieter' : level <= 5 ? 'Moderate' : level <= 7 ? 'Busy' : 'Peak crowds';
   const colour = level <= 3 ? '#65a30d' : level <= 5 ? '#a16207' : level <= 7 ? '#c2410c' : '#9a4034';
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs not-italic" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+    <span className="inline-flex items-center gap-1.5 text-xs not-italic" style={{ fontFamily: 'var(--font-wished)' }}>
       <span className="inline-block w-2 h-2 rounded-full" style={{ background: colour }} />
       <span style={{ color: colour }}>{label}</span>
     </span>

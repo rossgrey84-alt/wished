@@ -21,7 +21,7 @@ export default function SiteHeader({ active }) {
               <span
                 className="text-xs tracking-[0.18em] uppercase transition-colors"
                 style={{
-                  fontFamily: "Helvetica, Arial, sans-serif",
+                  fontFamily: 'var(--font-wished)',
                   color: active === l.href ? "#9a7b2e" : "#78716c",
                   borderBottom: active === l.href ? "1px solid #9a7b2e" : "1px solid transparent",
                   paddingBottom: "2px",

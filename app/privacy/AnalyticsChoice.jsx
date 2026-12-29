@@ -48,7 +48,7 @@ export default function AnalyticsChoice() {
     setJustChanged(true);
   };
 
-  const sans = { fontFamily: "Helvetica, Arial, sans-serif" };
+  const sans = { fontFamily: 'var(--font-wished)' };
   const label =
     state === null ? "Checking…" :
     state === "on" ? "On" :
@@ -63,7 +63,7 @@ export default function AnalyticsChoice() {
       <div className="text-xs tracking-[0.2em] uppercase mb-1" style={{ ...sans, color: "#7b6224" }}>
         Analytics on this device
       </div>
-      <div className="text-xl text-stone-900 mb-1" style={{ fontFamily: "Georgia, serif" }}>{label}</div>
+      <div className="text-xl text-stone-900 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>{label}</div>
       {note && <p className="text-[15px] text-stone-600 leading-relaxed mb-3">{note}</p>}
       {state === "on" && (
         <button type="button" onClick={turnOff} className="min-h-[44px] px-5 text-sm tracking-[0.12em] uppercase rounded-md"

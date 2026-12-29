@@ -67,15 +67,15 @@ export default function GuidesPage() {
           <Link key={g.href} href={g.href} className="block" style={{ textDecoration: "none" }}>
             <div className="group cursor-pointer">
               <h2
-                className="text-2xl italic mb-2 leading-tight transition-colors"
-                style={{ fontFamily: "Georgia, serif", color: "#1c1917" }}
+                className="text-2xl font-bold mb-2 leading-tight transition-colors"
+                style={{ fontFamily: 'var(--font-wished)', color: "#1c1917" }}
               >
                 {g.title}
               </h2>
               <p className="text-stone-700 leading-relaxed">{g.blurb}</p>
               <span
                 className="inline-block mt-2 text-xs tracking-[0.2em] uppercase"
-                style={{ fontFamily: "Helvetica, Arial, sans-serif", color: "#9a7b2e" }}
+                style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
               >
                 Read →
               </span>
