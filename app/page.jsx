@@ -832,7 +832,7 @@ function PartyStep({ party, onChange }) {
   ];
   return (
     <div>
-      <StepHeader icon={Users} eyebrow="Question 2" title="Who's travelling with you?" sub="Ages drive ride access, height restrictions, pace, and how we handle Rider Swap if some of you do thrills and others don't." />
+      <StepHeader icon={Users} eyebrow="Question 2" title="Who's travelling with you?" sub="Ages drive ride access, height limits, pace, and Rider Switch if some of you do thrills and others don't." />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {groups.map(g => (
           <Counter key={g.key} label={g.label} sub={g.sub} value={party[g.key]} onChange={v => onChange(g.key, v)} />
@@ -881,7 +881,7 @@ function IntensityStep({ value, onChange }) {
     { v: 'all', label: 'Everything, including the big coasters', sub: 'Tron, Rise, Guardians, Slinky, Tower of Terror — all in.' },
     { v: 'family', label: 'Family rides and gentler thrills', sub: "Think Tiana's Bayou Adventure and Seven Dwarfs, not TRON or Rock 'n' Roller Coaster." },
     { v: 'calm', label: 'Mostly the calm stuff', sub: 'Theming, shows, character meets, dark rides.' },
-    { v: 'split', label: "Mixed — some will, some won't", sub: "We'll plan Rider Swap into the day." },
+    { v: 'split', label: "Mixed — some will, some won't", sub: "We'll plan Rider Switch into the day." },
   ];
   return (
     <div>
@@ -2643,10 +2643,10 @@ function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, se
   }
 
   const headline = buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungKids, allCoasters, calmOnly, splitIntensity, isRepeatVisit, isDay1ShortVisit, arrival });
-  const morning = buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport: a.offPropertyTransport, isRepeatVisit });
-  const afternoon = buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit });
+  const morning = buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport: a.offPropertyTransport, isRepeatVisit, showHeights: hasChildren(a), under3: (a.party.under3 || 0) > 0 });
+  const afternoon = buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, thrill });
   const partyNight = park === 'Magic Kingdom' ? partyKind(date) : null; // 'halloween' | 'christmas' | null
-  const evening = buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper: effectiveHopper(a), resort, partyNight });
+  const evening = buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper: effectiveHopper(a), resort, partyNight, thrill });
 
   return { headline, morning, afternoon, evening, eveningPark: splitEveningPark };
 }
@@ -2682,7 +2682,7 @@ function buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungK
   }
   if (park === 'EPCOT') return crowdLead + "EPCOT rewards a longer, slower day. The big rides at the front of the park in the morning, then drift into World Showcase.";
   if (park === 'Hollywood Studios') {
-    if (splitIntensity) return crowdLead + "The most ride-dense park in the resort, and the one Rider Swap was made for.";
+    if (splitIntensity) return crowdLead + "The most ride-dense park in the resort, and the one Rider Switch was made for.";
     if (calmOnly) return crowdLead + "Galaxy's Edge, Toy Story Land, and Mickey & Minnie's Runaway Railway carry it for a calmer party.";
     return crowdLead + "Hollywood Studios is the most ride-dense park in the resort and the most punishing if you don't plan.";
   }
@@ -2690,7 +2690,8 @@ function buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungK
   return crowdLead;
 }
 
-function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport, isRepeatVisit }) {
+function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport, isRepeatVisit, showHeights = false, under3 = false }) {
+  const h = (name) => withHeight(name, showHeights);
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return "Travel and check in. Get to the resort, drop bags, eat early.";
     if (arrival === 'midday') return "Travel. Land, get to the resort, drop bags as fast as you can.";
@@ -2700,7 +2701,7 @@ function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProp
     const llTargets = getLLTargets(park, thrill);
     const single = getSinglePassPick(park, thrill);
     const llLine = useLLToday && llTargets.length
-      ? ` Save Multi Pass for ${llTargets.slice(0, 2).join(' and ')}.${single ? ` ${single} needs a Single Pass if it's a must-do.` : ''}`
+      ? ` Save Multi Pass for ${llTargets.slice(0, 2).map(h).join(' and ')}.${single ? ` ${h(single)} needs a Single Pass if it's a must-do.` : ''}${riderSwitchLine([...llTargets.slice(0, 2), single].filter(Boolean), thrill, under3)}`
       : '';
     if (park === 'Magic Kingdom') return `You've had your first Magic Kingdom day, so ease into this one: re-ride your favourites and pick up anything that got away last time.${llLine}`;
     if (park === 'EPCOT') return `You've had a first go at EPCOT, so this morning is for the rides and pavilions you skipped, and the festival booths before they get busy.${llLine}`;
@@ -2710,7 +2711,7 @@ function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProp
   const ropeDropTargets = getRopeDropTargets(park, thrill);
   const llTargets = getLLTargets(park, thrill);
   const singlePick = getSinglePassPick(park, thrill);
-  if (lateStart) return `Late start today — arrive around 11am. Skip rope drop and use Multi Pass for ${llTargets.slice(0,2).join(' and ') || 'the headliners'}.`;
+  if (lateStart) return `Late start today — arrive around 11am. Skip rope drop and use Multi Pass for ${llTargets.slice(0,2).map(h).join(' and ') || 'the headliners'}.${riderSwitchLine(llTargets.slice(0, 2), thrill, under3)}`;
   let transportLine = '';
   if (resort && onProperty) {
     const transport = getResortTransport(resort, park);
@@ -2727,16 +2728,20 @@ function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProp
     else if (offPropertyTransport === 'walk') transportLine = `Hotel shuttle to ${park} — check the schedule and leave early; shuttle times are fixed.`;
   }
   let prose = transportLine ? `${transportLine} ` : `Be at the gate ${onProperty ? '30' : '45'} minutes before opening. `;
-  prose += `${onProperty ? 'Use Early Theme Park Entry. ' : ''}Rope drop targets: ${ropeDropTargets.join(', then ')}.`;
+  prose += `${onProperty ? 'Use Early Theme Park Entry. ' : ''}Rope drop targets: ${ropeDropTargets.map(h).join(', then ')}.`;
+  const named = [...ropeDropTargets];
   if (useLLToday && llTargets.length) {
-    prose += ` Multi Pass priority: ${llTargets.slice(0,2).join(' and ')}.`;
-    if (singlePick && !ropeDropTargets.some(t => singlePick.startsWith(t.split(' ')[0]))) prose += ` ${singlePick} needs a Single Pass if it's a must-do.`;
+    prose += ` Multi Pass priority: ${llTargets.slice(0,2).map(h).join(' and ')}.`;
+    named.push(...llTargets.slice(0, 2));
+    if (singlePick && !ropeDropTargets.some(t => singlePick.startsWith(t.split(' ')[0]))) { prose += ` ${h(singlePick)} needs a Single Pass if it's a must-do.`; named.push(singlePick); }
   }
   else if (!useLLToday) prose += ` Without Multi Pass the first 90 minutes are everything.`;
+  prose += riderSwitchLine(named, thrill, under3);
   return prose;
 }
 
-function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit }) {
+function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, thrill }) {
+  const gentle = thrill === 'family' || thrill === 'calm';
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return "Resort check-in. Maybe pool for an hour if there's time.";
     if (arrival === 'midday') return `Get to ${park} by 3pm. Head straight for one or two headliners on standby — don't bother with Multi Pass for a half-day.`;
@@ -2755,12 +2760,16 @@ function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useL
   }
   if (park === 'Magic Kingdom') return useLLToday ? "Use the rest of your Multi Pass slots mid-afternoon. If you're booking a sit-down lunch, 11am beats the midday rush." : "Hit the lower-demand rides: Haunted Mansion, Pirates, the People Mover. If you're booking a sit-down lunch, 11am beats the midday rush.";
   if (park === 'EPCOT') return "Afternoon is World Showcase time. Walk it counter-clockwise from Mexico.";
-  if (park === 'Hollywood Studios') return useLLToday ? "Galaxy's Edge in the afternoon. Use remaining Multi Pass slots on Tower of Terror or Rock 'n' Roller Coaster." : "Galaxy's Edge in the afternoon. Tower of Terror queues actually drop after lunch.";
+  if (park === 'Hollywood Studios') {
+    if (gentle) return useLLToday ? "Galaxy's Edge in the afternoon. Use remaining Multi Pass slots on Mickey & Minnie's Runaway Railway or Toy Story Mania." : "Galaxy's Edge in the afternoon. It's as much a place to walk round as a set of rides, so it suits the hottest hours.";
+    return useLLToday ? "Galaxy's Edge in the afternoon. Use remaining Multi Pass slots on Tower of Terror or Rock 'n' Roller Coaster." : "Galaxy's Edge in the afternoon. Tower of Terror queues actually drop after lunch.";
+  }
   if (park === 'Animal Kingdom') return "Animal trails in the afternoon — Maharajah Jungle Trek and Gorilla Falls.";
   return "";
 }
 
-function buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper, resort, partyNight }) {
+function buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper, resort, partyNight, thrill }) {
+  const gentle = thrill === 'family' || thrill === 'calm';
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return `Evening at ${park}. Pick one or two headliners on standby — or a single Lightning Lane Single Pass if there's one ride you can't miss. Not worth Multi Pass for a few hours.`;
     if (arrival === 'midday') return "Stay through to closing if you can.";
@@ -2769,10 +2778,17 @@ function buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEven
   if (isDeparture) return "";
   // Split-day rhythm: head out to a different park for the evening
   if (splitEveningPark) {
+    const mkRides = thrill === 'calm' ? "Peter Pan's Flight, Haunted Mansion and Pirates of the Caribbean"
+      : thrill === 'family' ? "Big Thunder, Seven Dwarfs and Peter Pan's Flight"
+      : "Seven Dwarfs, Space Mountain and Big Thunder";
     const reason = {
-      'EPCOT': "Ride Test Track or Frozen Ever After on the way in, then dinner around World Showcase and the nighttime show to finish.",
-      'Magic Kingdom': "Cooler and lit up at night — ride Seven Dwarfs, Space Mountain and Big Thunder as queues drop, then the Happily Ever After fireworks to close.",
-      'Hollywood Studios': "Galaxy's Edge lit up after dark — ride Rise of the Resistance or Tower of Terror in the final hour, and Fantasmic if it's running.",
+      'EPCOT': gentle
+        ? "Ride Frozen Ever After or Remy's Ratatouille, then dinner around World Showcase and the nighttime show to finish."
+        : "Ride Test Track or Frozen Ever After on the way in, then dinner around World Showcase and the nighttime show to finish.",
+      'Magic Kingdom': `Cooler and lit up at night — ride ${mkRides} as queues drop, then the Happily Ever After fireworks to close.`,
+      'Hollywood Studios': gentle
+        ? "Galaxy's Edge lit up after dark — ride Rise of the Resistance or Mickey & Minnie's Runaway Railway in the final hour, and Fantasmic if it's running."
+        : "Galaxy's Edge lit up after dark — ride Rise of the Resistance or Tower of Terror in the final hour, and Fantasmic if it's running.",
     }[splitEveningPark] || "A fresh park for the evening.";
     return `Hop to ${splitEveningPark} from around 5pm. ${reason} Evening queues fall fast in the last two hours, so this is prime ride time — the Park Hopper add-on on your tickets lets you hop over once you've tapped into your first park.`;
   }
@@ -2791,7 +2807,7 @@ function buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEven
     }
     return lateEvenings || ropeDrop ? "Stay for Happily Ever After fireworks — book a viewing spot 60-90 minutes early on the hub grass." : "Watch fireworks if you can.";
   }
-  if (park === 'Hollywood Studios') return lateEvenings ? "Fantasmic at 8pm or 9pm — get there 45 minutes early." : "Ride Rise of the Resistance or Tower of Terror in the last hour.";
+  if (park === 'Hollywood Studios') return lateEvenings ? "Fantasmic at 8pm or 9pm — get there 45 minutes early." : gentle ? "Ride Rise of the Resistance or Mickey & Minnie's Runaway Railway in the last hour." : "Ride Rise of the Resistance or Tower of Terror in the last hour.";
   if (park === 'EPCOT') return lateEvenings ? "Eat your way around World Showcase. Stay for the lagoon show." : "World Showcase is the dinner.";
   if (park === 'Animal Kingdom') return "Park closes early — by the time you'd think about evenings here, you're done.";
   return "";
@@ -2831,6 +2847,51 @@ const RIDE_TIER = {
   tot: 3, fop: 3, navi: 1, everest: 3, safari: 1,
 };
 
+// Minimum heights from Disney's official list (checked December 2026), matched against ride
+// names wherever the plan mentions them.
+const RIDE_HEIGHTS = [
+  { re: /Barnstormer/, name: 'The Barnstormer', cm: 89 },
+  { re: /Big Thunder/, name: 'Big Thunder Mountain', cm: 97 },
+  { re: /Seven Dwarfs/, name: 'Seven Dwarfs Mine Train', cm: 97 },
+  { re: /Space Mountain/, name: 'Space Mountain', cm: 112 },
+  { re: /Tiana/, name: "Tiana's Bayou Adventure", cm: 102 },
+  { re: /TRON|Tron/, name: 'TRON Lightcycle / Run', cm: 122 },
+  { re: /Guardians/, name: 'Guardians of the Galaxy', cm: 107 },
+  { re: /Mission: SPACE/, name: 'Mission: SPACE', cm: 102 },
+  { re: /Soarin/, name: "Soarin'", cm: 102 },
+  { re: /Test Track/, name: 'Test Track', cm: 102 },
+  { re: /Smugglers Run/, name: 'Smugglers Run', cm: 97 },
+  { re: /Rock 'n' Roller/, name: "Rock 'n' Roller Coaster", cm: 122 },
+  { re: /Slinky/, name: 'Slinky Dog Dash', cm: 97 },
+  { re: /Star Tours/, name: 'Star Tours', cm: 102 },
+  { re: /Rise of the Resistance/, name: 'Rise of the Resistance', cm: 102 },
+  { re: /Tower of Terror/, name: 'Tower of Terror', cm: 102 },
+  { re: /Flight of Passage/, name: 'Flight of Passage', cm: 112 },
+  { re: /Everest/, name: 'Expedition Everest', cm: 112 },
+  { re: /Kali/, name: 'Kali River Rapids', cm: 97 },
+];
+function rideHeightCm(name) {
+  const r = RIDE_HEIGHTS.find(h => h.re.test(name || ''));
+  return r ? r.cm : null;
+}
+function hasChildren(a) {
+  const p = (a && a.party) || {};
+  return (p.kids || 0) > 0 || (p.under3 || 0) > 0;
+}
+// "Seven Dwarfs Mine Train (97cm)" when the party has children, otherwise just the name.
+function withHeight(name, show) {
+  const cm = show ? rideHeightCm(name) : null;
+  return cm ? `${name} (${cm}cm)` : name;
+}
+// One line for a day that names rides with a height limit, for a mixed-thrill party or one
+// with an under-3. Empty when it doesn't apply.
+function riderSwitchLine(names, thrill, under3) {
+  if (thrill !== 'split' && !under3) return '';
+  const limited = [...new Set(names.filter(n => rideHeightCm(n)))].slice(0, 2);
+  if (!limited.length) return '';
+  return ` Use Rider Switch on ${limited.join(' and ')}: one group rides while the other waits, then swaps without queuing again.`;
+}
+
 // Filter a park's ordered target list to the tiers that match the party's thrill appetite (Q4),
 // preserving headliner priority within the filter.
 function filterByThrill(list, intensity) {
@@ -2849,7 +2910,7 @@ function getRopeDropTargets(park, intensity) {
   const allTargets = {
     'Magic Kingdom': [
       { id: 'sevendwarfs', name: 'Seven Dwarfs Mine Train' },
-      { id: 'tron', name: 'Tron Lightcycle' },
+      { id: 'tron', name: 'TRON Lightcycle / Run' },
       { id: 'tiana', name: "Tiana's Bayou Adventure" },
       { id: 'peterpan', name: "Peter Pan's Flight" },
       { id: 'spacemountain', name: 'Space Mountain' },
@@ -3134,6 +3195,24 @@ function watchOuts(a, days) {
   const rhythm = resolveRhythm(a);
   const parkDays = days.filter(d => isParkName(d.park)).length;
 
+  // Height checks: with children in the party, list every ride the plan names that has a
+  // minimum height, grouped by height, plus how Rider Switch works.
+  if (youngKids) {
+    const named = new Map();
+    days.forEach((d, i) => {
+      const r = typeof d.rationale === 'object' && d.rationale ? d.rationale : { headline: d.rationale };
+      const text = [r.headline, r.morning, r.afternoon, r.evening, generateDayTip(d, i, a)].filter(Boolean).join(' ');
+      RIDE_HEIGHTS.forEach(h => { if (h.re.test(text)) named.set(h.name, h.cm); });
+    });
+    if (named.size) {
+      const byCm = {};
+      named.forEach((cm, name) => { (byCm[cm] = byCm[cm] || []).push(name); });
+      const groups = Object.keys(byCm).map(Number).sort((x, y) => x - y)
+        .map(cm => `${cm}cm for ${byCm[cm].join(', ').replace(/, ([^,]*)$/, ' and $1')}`);
+      out.push({ title: 'Height checks', body: `Disney measures children at the ride entrance, and the limits are strict. In your plan: ${groups.join('; ')}. If a child is too small, or someone would rather not ride, ask the Cast Member at the entrance for Rider Switch: one adult rides while another waits with the child, then up to two of the waiting group ride without queuing again. Using Lightning Lane? Book it for everyone who'll ride.` });
+    }
+  }
+
   if (a.lightning === 'always') {
     out.push({ title: 'Lightning Lane', body: "You've opted for it every park day. It's the right call on your busiest days; on the quieter ones, standby lines may be short enough to skip." });
   }
@@ -3142,9 +3221,6 @@ function watchOuts(a, days) {
   }
   if (a.arrival === 'evening' || a.arrival === 'midday') {
     out.push({ title: 'Arrival day', body: "Keep it light. The plan saves the full days for once you've landed and settled — don't force a big park day on top of travel." });
-  }
-  if (under3 && a.intensity === 'all') {
-    out.push({ title: 'Rider Swap', body: "Big coasters with an under-3 means leaning on Rider Swap. Plan for it on those days so no one's left waiting." });
   }
   if (a.property === 'off' && rhythm === 'split') {
     out.push({ title: 'Park hopping', body: "Mid-day returns are tough off-property — the transit eats the day. Staying in one park usually beats hopping." });
@@ -3299,7 +3375,7 @@ function generateSummary(a, days) {
   let structure;
   if (hasYoungKids && numDays >= 4) structure = `We've front-loaded Magic Kingdom while energy is highest, paired the bigger parks with quieter days, and kept the early and late days light.`;
   else if (allCoasters) structure = `Hollywood Studios and Magic Kingdom carry the trip — sequenced onto the lowest-crowd days, with EPCOT and Animal Kingdom absorbing weekend hits.`;
-  else if (splitIntensity) structure = `The plan assumes Rider Swap will be a regular feature on the thrill-heavy days.`;
+  else if (splitIntensity) structure = `The plan assumes Rider Switch will be a regular feature on the thrill-heavy days.`;
   else structure = `Each park is matched to its quietest day in your window.`;
   let brace = '';
   const isGateDay = (d) => { const i = days.indexOf(d); return i > 0 && !isDepartureDay(a, i, days.length) && !['Rest day', 'Water park', 'Travel day'].includes(d.park); };
@@ -3437,16 +3513,19 @@ function generateDayTip(d, dayIndex, a) {
   if (park === 'Rest day') return "Disney Springs is free to enter and a good low-effort outing if the resort feels too quiet.";
 
   const lateStart = resolveRhythm(a) === 'late';
+  const gentle = a.intensity === 'family' || a.intensity === 'calm';
   if (park === 'Water park') return lateStart
     ? "Roll in mid-morning and stay through the afternoon — the opening rush thins out and you'll walk onto the slides everyone queued for at open."
     : "Get there at opening — slides back up faster than rides, so the early advantage is bigger than you'd think.";
 
   if (lateStart) {
     const lateTips = {
-      'Magic Kingdom': "Save Seven Dwarfs and Peter Pan's Flight for Multi Pass — arriving late the standby lines are brutal, but they thin right out in the last hour before close.",
+      'Magic Kingdom': "Book Peter Pan's Flight on Multi Pass. Seven Dwarfs isn't on Multi Pass, so buy its Single Pass or ride it in the last hour before close, when standby thins right out.",
       'EPCOT': "Book Multi Pass for the front-of-park headliners before you arrive, then walk World Showcase counter-clockwise as it cools off in the evening.",
       'Hollywood Studios': "Slinky Dog Dash is the toughest Multi Pass here — grab it the second your booking window opens, since you're skipping the rope-drop shot at it.",
-      'Animal Kingdom': "Flight of Passage never really has a short standby line — lock in Multi Pass or buy the Single Pass, then re-ride Pandora after dark.",
+      'Animal Kingdom': gentle
+        ? "Book Na'vi River Journey on Multi Pass. If the park is open after dark, stay for Pandora, when the plants glow."
+        : "Flight of Passage rarely has a short standby line, and it isn't on Multi Pass. Buy its Single Pass if it's a must-do, then see Pandora again after dark if the park is open late.",
     };
     return lateTips[park] || "Refresh the app for Lightning Lane drops through the afternoon — cancellations appear constantly, and they're your best friend on a late day.";
   }
@@ -3455,7 +3534,9 @@ function generateDayTip(d, dayIndex, a) {
     'Magic Kingdom': "Peter Pan's Flight builds the longest queue for the least ride — do it at rope drop or via Multi Pass, never standby midday.",
     'EPCOT': "Walk World Showcase counter-clockwise from Mexico — you'll stay ahead of the crowd flowing the obvious way.",
     'Hollywood Studios': "Slinky Dog Dash is the hardest Multi Pass to get here — book it the moment your window opens, before anything else.",
-    'Animal Kingdom': "Flight of Passage builds one of the longest waits in all of Disney World — rope drop it or buy the Single Pass, full stop.",
+    'Animal Kingdom': gentle
+      ? "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing or on Multi Pass."
+      : "Flight of Passage builds one of the longest waits in all of Disney World — rope drop it or buy the Single Pass, full stop.",
   };
   return tips[park] || "Refresh the app for Lightning Lane drops — cancellations appear constantly through the day.";
 }
@@ -3478,7 +3559,7 @@ function generateTips(a) {
     } else {
       tips.push({ title: 'Use your Early Theme Park Entry every morning', body: "Staying on-property gets you into the parks 30 minutes before day guests — that half hour clears more headliners than any Lightning Lane. Be at the gate for it on your big days; skipping it wastes the single biggest perk of staying on-site." });
     }
-    tips.push({ title: 'Bundle your rope drop rides by location', body: "The first 60-90 minutes are worth more than any other part of the day — headliner waits run 50-70% shorter than midday. Don't crisscross the park: do Seven Dwarfs then Winnie the Pooh (both Fantasyland), or Space Mountain then Buzz (both Tomorrowland). You can clear 4-6 major rides before most people finish their first." });
+    tips.push({ title: 'Bundle your rope drop rides by location', body: `The first 60-90 minutes are worth more than any other part of the day — headliner waits run 50-70% shorter than midday. Don't crisscross the park: do Seven Dwarfs then Winnie the Pooh (both Fantasyland), or ${a.intensity === 'family' || a.intensity === 'calm' ? 'Buzz Lightyear then the People Mover' : 'Space Mountain then Buzz'} (both Tomorrowland). You can clear 4-6 major rides before most people finish their first.` });
     tips.push({ title: 'Use the Tangled bathrooms shortcut', body: "There's a hidden walkway by the Tangled-themed restrooms between Fantasyland and Liberty Square that locals use to cut across the park fast at rope drop. It's the quickest pivot if your first-choice ride is down when you arrive — and something always is." });
     tips.push({ title: 'Arrive 45-60 minutes before posted opening', body: "If you show up at the official opening time, you're already late — the rope-drop advantage is gone. Magic Kingdom is worst for this because you park at the TTC and still have a monorail or ferry to go. Build in the extra hop." });
     tips.push({ title: "Never book a sit-down lunch between 12 and 2", body: "A midday table eats the exact 90 minutes when rope-drop momentum and Lightning Lane matter most. Book meals for 11am or after 4pm — prime ride hours stay free and the restaurants are quieter anyway." });
