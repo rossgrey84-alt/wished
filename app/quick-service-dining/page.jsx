@@ -153,9 +153,6 @@ export default function QuickServiceDiningPage() {
           at the Milk Stand — plant-based — and Woody's totchos and Lunch Box Tart are the snack picks
           worth a stop.
         </p>
-        <Tip label="Skip">
-          PizzeRizzo — limited menu, and the default-last choice for a reason.
-        </Tip>
       </Section>
 
       <Section heading="Animal Kingdom">

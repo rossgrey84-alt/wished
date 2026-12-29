@@ -77,7 +77,7 @@ function identifyUser(email) {
 function WishStar({ size = 14, color = '#9a7b2e', className = '', style }) {
   return (
     <svg width={size} height={size} viewBox="-8 -8 16 16" className={className} style={style} aria-hidden="true">
-      <path d="M0,-7 L1.7,-1.7 L7,0 L1.7,1.7 L0,7 L-1.7,1.7 L-7,0 L-1.7,-1.7 Z" fill={color} />
+      <path d="M0,-7.6 C1.52,-1.52 1.52,-1.52 5.47,0 C1.52,1.52 1.52,1.52 0,7.6 C-1.52,1.52 -1.52,1.52 -5.47,0 C-1.52,-1.52 -1.52,-1.52 0,-7.6 Z" fill={color} />
     </svg>
   );
 }
@@ -531,9 +531,9 @@ function Intro({ onStart }) {
             <span className="text-[10px] tracking-[0.2em] uppercase shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>From a Wished plan</span>
             <span className="text-[11px] text-stone-500 italic text-right" style={{ fontFamily: 'Georgia, serif' }}>Family of four, two weeks in August</span>
           </div>
-          <div className="px-5 pt-3 pb-4">
+          <div className="px-5 pt-3 pb-4" style={{ borderLeft: `4px solid ${dayTone('Magic Kingdom').edge}`, background: dayTone('Magic Kingdom').closed }}>
             <div className="flex items-baseline justify-between gap-3 mb-2">
-              <span className="text-[17px] text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>Day 2 · Magic Kingdom</span>
+              <span className="text-[17px] italic" style={{ fontFamily: 'Georgia, serif', color: dayTone('Magic Kingdom').ink }}>Day 2 · Magic Kingdom</span>
               <span className="text-[10px] tracking-[0.12em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Mon 2 Aug</span>
             </div>
             {[
@@ -557,9 +557,12 @@ function Intro({ onStart }) {
               <p className="text-[12px] text-stone-700 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>It has the most to do, so it gets your first full day while everyone's fresh. You land in the evening, so Day 1 is a gentle few hours at EPCOT.</p>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {[['1', 'EPCOT'], ['2', 'Magic Kingdom'], ['3', 'Hollywood Studios'], ['4', 'Magic Kingdom'], ['5', 'Water park']].map(([n, pk]) => (
-                <span key={n} className="text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap" style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${n === '2' ? '#c9a94e' : '#e2d8c3'}`, background: n === '2' ? 'rgba(154,123,46,0.1)' : 'transparent', color: n === '2' ? '#7b6224' : '#78716c' }}>{n} · {pk}</span>
-              ))}
+              {[['1', 'EPCOT'], ['2', 'Magic Kingdom'], ['3', 'Hollywood Studios'], ['4', 'Magic Kingdom'], ['5', 'Water park']].map(([n, pk]) => {
+                const t = dayTone(pk);
+                return (
+                  <span key={n} className="text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap" style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${t.edge}`, background: n === '2' ? t.open : t.closed, color: t.ink, fontWeight: n === '2' ? 600 : 400 }}>{n} · {pk}</span>
+                );
+              })}
               <span className="text-[10.5px] text-stone-500 italic" style={{ fontFamily: 'Georgia, serif' }}>and 10 more days</span>
             </div>
           </div>
@@ -1172,7 +1175,7 @@ function PrintableOnePagePlan({ answers, days }) {
     <div className="one-page-print" style={{ fontFamily: 'Georgia, serif', color: '#1c1917', padding: '0' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #1c1917', paddingBottom: '9px', marginBottom: '12px' }}>
         <div>
-          <div style={{ fontSize: '14px', letterSpacing: '5px', marginBottom: '3px' }}>WISHED <span style={{ color: '#9a7b2e' }}>&#10022;</span></div>
+          <div style={{ marginBottom: '5px' }}><WishLockup height={20} /></div>
           <div style={{ fontSize: '24px', lineHeight: 1.05 }}>Your One-Page Wished Plan</div>
           <div style={{ fontSize: '12.5px', color: '#57534e', marginTop: '4px' }}>{fmt(start)} – {fmt(end)} &nbsp;·&nbsp; {style}</div>
         </div>
