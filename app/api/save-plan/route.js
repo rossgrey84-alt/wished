@@ -71,23 +71,66 @@ async function addToReminders(key, email, properties) {
   return r;
 }
 
+// The plan email, in the site's look: ivory, plum and gold, Fraunces headings, Manrope text.
+// Mail apps that support web fonts (Apple Mail, iPhone) load them from getwished.com/fonts;
+// Gmail and Outlook fall back to Georgia and Helvetica. Tables and inline styles so it holds
+// together in every inbox.
+const FONT_URL = 'https://getwished.com/fonts';
+const SERIF = "'Fraunces Wished', Georgia, 'Times New Roman', serif";
+const SANS = "'Manrope Wished', 'Helvetica Neue', Helvetica, Arial, sans-serif";
+
 function planEmailHtml({ planUrl, style, reminders }) {
-  const styleLine = style ? ` Your plan is set up as a <strong>${esc(style)}</strong>.` : '';
+  const styleLine = style ? ` It's set up as a <strong style="color:#29233d;font-weight:700;">${esc(style)}</strong>.` : '';
   const footer = reminders
     ? "You asked for reminders for this trip, so we'll email you as it gets closer. Every reminder has a link to stop them, or just reply to this email."
     : "This is the only email we'll send you. We don't keep your address on a list.";
-  return `
-<div style="margin:0;padding:0;background:#f4f1ea;">
-  <div style="max-width:480px;margin:0 auto;padding:36px 28px;font-family:Georgia,'Times New Roman',serif;color:#1c1917;">
-    <div style="font-size:19px;letter-spacing:4px;color:#1c1917;margin-bottom:28px;">WISHED <span style="color:#9a7b2e;">&#10022;</span></div>
-    <h1 style="font-size:24px;line-height:1.25;margin:0 0 14px;font-weight:normal;">Your Wished plan is saved.</h1>
-    <p style="font-size:15px;line-height:1.6;color:#57534e;margin:0 0 8px;">We've saved your personalised Walt Disney World plan.${styleLine}</p>
-    <p style="font-size:15px;line-height:1.6;color:#57534e;margin:0 0 24px;">Open it any time from the link below. It's yours to keep, tweak and follow.</p>
-    <a href="${esc(planUrl)}" style="display:inline-block;background:#1c1917;color:#f4f1ea;text-decoration:none;padding:14px 30px;border-radius:10px;font-family:Helvetica,Arial,sans-serif;font-size:14px;letter-spacing:1px;text-transform:uppercase;">Open my Wished plan</a>
-    <p style="font-size:13px;line-height:1.6;color:#a8a29e;margin:28px 0 0;">${footer}</p>
-    <p style="font-size:13px;line-height:1.6;color:#a8a29e;margin:20px 0 0;">Wished &middot; <a href="https://getwished.com/privacy" style="color:#a8a29e;">Privacy</a></p>
-  </div>
-</div>`.trim();
+  const url = esc(planUrl);
+  return `<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>Your Wished plan is saved</title>
+<style>
+@font-face { font-family: 'Fraunces Wished'; font-style: normal; font-weight: 100 900; src: url('${FONT_URL}/fraunces.woff2') format('woff2'); }
+@font-face { font-family: 'Fraunces Wished'; font-style: italic; font-weight: 100 900; src: url('${FONT_URL}/fraunces-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Manrope Wished'; font-style: normal; font-weight: 200 800; src: url('${FONT_URL}/manrope.woff2') format('woff2'); }
+body { margin: 0; padding: 0; background: #f4f0e8; }
+a { color: #88632a; }
+@media (max-width: 520px) { .w-card { padding: 28px 22px !important; } .w-h1 { font-size: 26px !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#f4f0e8;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f0e8;">Your Walt Disney World plan, saved and ready whenever you are.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f0e8;">
+  <tr><td align="center" style="padding:32px 14px 40px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+      <tr><td style="padding:0 6px 20px;">
+        <span style="font-family:${SERIF};font-style:italic;font-weight:600;font-size:28px;letter-spacing:-1px;color:#8a642b;">Wished</span><span style="font-family:Georgia,serif;font-size:15px;color:#a57736;vertical-align:top;position:relative;top:-2px;">&#10022;</span>
+      </td></tr>
+      <tr><td class="w-card" style="background:#fffdf8;border:1px solid #e7ddce;border-radius:18px;padding:34px 32px;">
+        <div style="font-family:${SANS};font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#88632a;margin:0 0 12px;">Your plan is ready</div>
+        <h1 class="w-h1" style="font-family:${SERIF};font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-0.5px;color:#29233d;margin:0 0 16px;">Your Wished plan is saved.</h1>
+        <p style="font-family:${SANS};font-size:15px;line-height:1.65;color:#635d70;margin:0 0 10px;">We've saved your personalised Walt Disney World plan.${styleLine}</p>
+        <p style="font-family:${SANS};font-size:15px;line-height:1.65;color:#635d70;margin:0 0 26px;">Open it any time from the link below. It's yours to keep, tweak and follow.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td style="background:#302845;border-radius:12px;box-shadow:0 4px 0 #c99e6a;">
+            <a href="${url}" style="display:inline-block;padding:15px 26px;font-family:${SANS};font-size:15px;font-weight:800;color:#fff8e8;text-decoration:none;border-radius:12px;">Open my Wished plan <span style="color:#f0d6a4;">&#10022;</span></a>
+          </td>
+        </tr></table>
+        <div style="margin:30px 0 0;padding:14px 16px;background:#f7f0df;border:1px solid #eee0c6;border-radius:10px;font-family:${SANS};font-size:13px;line-height:1.6;color:#5d4c31;">${footer}</div>
+      </td></tr>
+      <tr><td style="padding:22px 6px 0;font-family:${SANS};font-size:12px;line-height:1.6;color:#746b80;">
+        Wished is an independent planner, made in the UK. It is not affiliated with Disney.<br>
+        <a href="https://getwished.com/" style="color:#746b80;">getwished.com</a> &middot; <a href="https://getwished.com/privacy" style="color:#746b80;">Privacy</a>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
 }
 
 function alertHtml({ email, reminders, trip, style, planUrl }) {
@@ -103,8 +146,8 @@ function alertHtml({ email, reminders, trip, style, planUrl }) {
     ['Plan style', style || '?'],
   ];
   return `
-<div style="font-family:Helvetica,Arial,sans-serif;color:#1c1917;font-size:14px;">
-  <table style="border-collapse:collapse;">${rows.map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#78716c;">${esc(k)}</td><td style="padding:4px 0;">${esc(v)}</td></tr>`).join('')}</table>
+<div style="font-family:Helvetica,Arial,sans-serif;color:#29233d;font-size:14px;">
+  <table style="border-collapse:collapse;">${rows.map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#746b80;">${esc(k)}</td><td style="padding:4px 0;">${esc(v)}</td></tr>`).join('')}</table>
   <p style="margin:16px 0 0;"><a href="${esc(planUrl)}">Open their plan</a></p>
 </div>`.trim();
 }
