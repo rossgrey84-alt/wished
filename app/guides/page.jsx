@@ -1,6 +1,26 @@
-"use client";
 import { GuideLayout } from "../GuideLayout";
 import Link from "next/link";
+
+export const metadata = {
+  title: "Disney World planning guides for UK families",
+  description: "Short, specific guides for a first Walt Disney World trip: Lightning Lane, where to watch the fireworks, quick-service food, what to pack and how to pace your days.",
+  alternates: { canonical: "/guides" },
+  openGraph: {
+    type: "article",
+    siteName: "Wished",
+    locale: "en_GB",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "Wished" }],
+    url: "/guides",
+    title: "Disney World planning guides for UK families",
+    description: "Short, specific guides for a first Walt Disney World trip: Lightning Lane, where to watch the fireworks, quick-service food, what to pack and how to pace your days.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/opengraph-image.png"],
+    title: "Disney World planning guides for UK families",
+    description: "Short, specific guides for a first Walt Disney World trip: Lightning Lane, where to watch the fireworks, quick-service food, what to pack and how to pace your days.",
+  },
+};
 
 const guides = [
   {
