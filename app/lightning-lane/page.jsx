@@ -1,5 +1,25 @@
-"use client";
 import { GuideLayout, Section, Tip } from "../GuideLayout";
+
+export const metadata = {
+  title: "Lightning Lane explained: is Multi Pass worth it?",
+  description: "How Multi Pass and Single Pass work, when to book them, and which Disney World parks they're worth paying for, so you only spend where it saves real time.",
+  alternates: { canonical: "/lightning-lane" },
+  openGraph: {
+    type: "article",
+    siteName: "Wished",
+    locale: "en_GB",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "Wished" }],
+    url: "/lightning-lane",
+    title: "Lightning Lane explained: is Multi Pass worth it?",
+    description: "How Multi Pass and Single Pass work, when to book them, and which Disney World parks they're worth paying for, so you only spend where it saves real time.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/opengraph-image.png"],
+    title: "Lightning Lane explained: is Multi Pass worth it?",
+    description: "How Multi Pass and Single Pass work, when to book them, and which Disney World parks they're worth paying for, so you only spend where it saves real time.",
+  },
+};
 
 export default function LightningLanePage() {
   return (
@@ -36,7 +56,8 @@ export default function LightningLanePage() {
           opens — that starts the rolling clock. From then on, you can keep changing any booked
           slot to a better ride as availability shifts, without resetting anything. Book the easiest
           available ride just to get the clock going, then trade up. Refreshing the app through the
-          day is how people snag Seven Dwarfs at 2pm.
+          day is how people pick up Peter Pan's Flight or Slinky Dog Dash in the afternoon. (The
+          Single Pass rides never show up here: they're bought separately.)
         </Tip>
       </Section>
 
