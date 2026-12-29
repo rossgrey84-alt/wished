@@ -527,15 +527,13 @@ function Intro({ onStart }) {
 
         <div className="rounded-lg max-w-sm mb-3 overflow-hidden" style={{ border: '1px solid #e7ddc8', background: 'linear-gradient(180deg,#fdfaf3 0%,#f6efe0 100%)', boxShadow: '0 14px 36px -16px rgba(28,25,23,0.32)' }}>
           {/* Real engine output: 2 adults, 2 children aged 3-12, 1-15 Aug 2027, evening arrival, hire car, rope drop, family rides. */}
-          <div className="px-5 pt-3.5 pb-2.5 flex items-baseline justify-between gap-3" style={{ borderBottom: '1px solid #ece3cf' }}>
-            <span className="text-[10px] tracking-[0.2em] uppercase shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>From a Wished plan</span>
-            <span className="text-[11px] text-stone-500 italic text-right" style={{ fontFamily: 'Georgia, serif' }}>Family of four, two weeks in August</span>
-          </div>
-          <div className="px-5 pt-3 pb-4" style={{ borderLeft: `4px solid ${dayTone('Magic Kingdom').edge}`, background: dayTone('Magic Kingdom').closed }}>
-            <div className="flex items-baseline justify-between gap-3 mb-2">
-              <span className="text-[17px] italic" style={{ fontFamily: 'Georgia, serif', color: dayTone('Magic Kingdom').ink }}>Day 2 · Magic Kingdom</span>
+          <div className="px-5 pt-4 pb-4" style={{ borderLeft: '4px solid #c9a94e' }}>
+            <div className="text-[10px] tracking-[0.18em] uppercase mb-1.5" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>From a Wished plan</div>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[17px] text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>Day 2 · Magic Kingdom</span>
               <span className="text-[10px] tracking-[0.12em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Mon 2 Aug</span>
             </div>
+            <div className="text-[12px] text-stone-500 mb-2.5" style={{ fontFamily: 'Georgia, serif' }}>Family of four, two weeks in August</div>
             {[
               ['Morning', "Rope drop Seven Dwarfs, then Tiana's", 'Leave 75 minutes before opening. Minimum heights 97cm and 102cm.'],
               ['Midday', "Multi Pass: Peter Pan's Flight and Big Thunder", 'Lunch in the park. Booking a table? 11am beats the rush.'],
