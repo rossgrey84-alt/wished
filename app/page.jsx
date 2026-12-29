@@ -498,7 +498,7 @@ export default function DisneyPlanner() {
 // The homepage example, built live by the real planner for one trip: two adults, two weeks in
 // August, landing in the evening, hire car, early starts. It plays through four families on its
 // own (who's coming, which rides), rebuilding from the same engine the full plan uses. Tapping an
-// option, hovering or the Pause button stops it; reduced-motion settings keep it still.
+// option stops it; hovering or Pause waits after the current family; reduced motion keeps it still.
 const TRY_BASE = {
   dates: { start: '2027-08-01', end: '2027-08-15' }, days: 14, customDays: 8, experience: null,
   rhythm: 'rope', property: 'off', resort: '', offPropertyTransport: 'rental', lightning: 'smart',
@@ -522,157 +522,258 @@ const SHORT_RIDE = {
 const shortRide = (n) => SHORT_RIDE[n] || n;
 const andList = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] || '');
 
-// Four families the card plays through on its own, one every five seconds.
-const TRY_SCENES = [['kids', 'gentle'], ['toddler', 'big'], ['teens', 'big'], ['toddler', 'gentle']];
-const TRY_SCENE_MS = 5000;
+// Four families the card plays through. For each one, pretend taps answer the two questions, then the
+// lines of the day that differ fade out and rebuild one by one. Lines that don't change stay put, so
+// you can see exactly what each answer does. The first family builds from an empty card.
+const TRY_SCENES = [['toddler', 'big'], ['teens', 'big'], ['kids', 'gentle'], ['toddler', 'gentle']];
+const TRY_ROWS = ['who', 'morning', 'midday', 'evening', 'why', 'chips'];
+const TRY_HOLD_MS = 4200;   // reading time once a family's day is built
+const TRY_TAP_MS = 700;     // one pretend tap
+const TRY_LINE_MS = 380;    // gap between lines appearing
 const TRY_CSS = `
-@keyframes wishedIn { from { opacity: 0; transform: scale(0.965) translateY(5px); } to { opacity: 1; transform: none; } }
-@keyframes wishedPulse { 0% { transform: scale(1); } 35% { transform: scale(1.015); } 100% { transform: scale(1); } }
-@keyframes wishedFlash { 0% { background: rgba(201,169,78,0.30); } 100% { background: rgba(201,169,78,0); } }
-@keyframes wishedBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.wished-in { animation: wishedIn 0.55s ease-out both; }
-.wished-pulse { animation: wishedPulse 0.7s ease-out both; }
-.wished-flash { animation: wishedFlash 1.8s ease-out both; border-radius: 4px; }
-.wished-bar { transform-origin: left; animation: wishedBar ${TRY_SCENE_MS}ms linear both; }
-@media (prefers-reduced-motion: reduce) { .wished-in, .wished-pulse, .wished-flash, .wished-bar { animation: none !important; } }
+@keyframes wishedRipple { from { transform: scale(0); opacity: 0.8; } to { transform: scale(12); opacity: 0; } }
+@keyframes wishedFlash { 0% { background: rgba(201,169,78,0.26); } 100% { background: rgba(201,169,78,0); } }
+@keyframes wishedPop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.wished-ripple { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 9999px; background: rgba(251,248,241,0.75); pointer-events: none; animation: wishedRipple 0.6s ease-out forwards; }
+.wished-flash { animation: wishedFlash 1.8s ease-out both; }
+.wished-pop { animation: wishedPop 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .wished-ripple, .wished-flash, .wished-pop { animation: none !important; } }
 `;
 
-function TryPill({ on, label, onClick }) {
+function buildTryView(who, rides) {
+  const intensity = tryIntensity(who, rides);
+  const a = { ...TRY_BASE, party: TRY_PARTY[who], intensity };
+  const days = generateStubDays(a, {});
+  const i = Math.max(0, days.findIndex(d => d.park === 'Magic Kingdom'));
+  const day = days[i];
+  const rope = getRopeDropTargets('Magic Kingdom', intensity).slice(0, 2);
+  const ll = getLLTargets('Magic Kingdom', intensity).filter(t => !rope.includes(t)).slice(0, 2);
+  const single = getSinglePassPick('Magic Kingdom', intensity);
+  const heights = hasChildren(a) ? rope.map(rideHeightCm).filter(Boolean) : [];
+  const limited = [...rope, ...ll].filter(n => rideHeightCm(n));
+  const why = [`Magic Kingdom has the most to do, so it gets your first full day while everyone's fresh. You land in the evening, so Day 1 is a gentle few hours at ${days[0].park}.`];
+  if (who === 'toddler' && limited.length) why.push(`With a toddler, use Rider Switch on ${shortRide(limited[0])}: one of you rides while the other waits, then you swap without queuing again.`);
+  else why.push(`${andList(rope.map(shortRide))} first, before the queues build.`);
+  return {
+    dayNo: i + 1,
+    date: day && day.date ? day.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '',
+    who: TRY_WHO_LINE[who],
+    morning: { main: `Rope drop ${rope.map(shortRide).join(', then ')}`, sub: 'Leave 75 minutes before opening.', heights },
+    midday: { main: `Multi Pass: ${andList(ll.map(shortRide))}`, sub: single && !rope.includes(single) ? `${shortRide(single)} needs a Single Pass if it's a must-do.` : 'Lunch in the park. Booking a table? 11am beats the rush.' },
+    evening: { main: 'Happily Ever After fireworks', sub: 'Claim a spot on the hub grass 60 to 90 minutes early.' },
+    why,
+    chips: days.slice(0, 5).map((d, k) => [String(k + 1), d.park]),
+    more: Math.max(0, days.length + 1 - 5), // + the flying-home day
+  };
+}
+const tryRowSig = (v, k) => JSON.stringify(v[k]);
+// every family the pills can make, so each line can hold the space of its longest version
+const TRY_COMBOS = ['toddler', 'kids', 'teens'].flatMap(w => [['gentle'], ['big']].map(([r]) => [w, r]));
+
+function TryPill({ on, label, onClick, tapKey, pressed }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
-      className="text-[12px] px-3 min-h-[32px] rounded-full transition-colors duration-500"
-      style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${on ? '#9a7b2e' : '#d6cdb8'}`, background: on ? '#9a7b2e' : 'transparent', color: on ? '#fbf8f1' : '#57534e' }}>
+      className="relative overflow-hidden text-[12px] px-3 min-h-[32px] rounded-full"
+      style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${on ? '#9a7b2e' : '#d6cdb8'}`, background: on ? '#9a7b2e' : 'transparent', color: on ? '#fbf8f1' : '#57534e', transform: pressed ? 'scale(0.93)' : 'none', transition: 'background 0.3s, color 0.3s, border-color 0.3s, transform 0.15s' }}>
       {label}
+      {tapKey ? <span key={tapKey} className="wished-ripple" aria-hidden="true" /> : null}
     </button>
   );
 }
 
-function TryPlanCard({ who, rides, onAuto, onWho, onRides, onBuild }) {
+function TryPlanCard({ onAuto, onWho, onRides, onBuild }) {
+  const first = TRY_SCENES[0];
+  const [sel, setSel] = useState({ who: null, rides: null });     // which options look picked
+  const [content, setContent] = useState(() => buildTryView(first[0], first[1]));
+  const [shown, setShown] = useState(() => new Set());             // lines currently visible
+  const [flash, setFlash] = useState(() => new Set());             // lines that just changed
+  const [tap, setTap] = useState(null);                            // { row, v, key, pressed }
   const [playing, setPlaying] = useState(true);
-  const [hovering, setHovering] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const [scene, setScene] = useState(0);
-  const prevRows = useRef(null);
+  const startRef = useRef(null);   // the day title: once it and the questions above it are on screen, start
+  const st = useRef({ playing: true, hovering: false, waiting: null, started: false, sel: { who: null, rides: null }, content: null, timers: [] });
+  st.current.content = content;
+  const ghosts = React.useMemo(() => TRY_COMBOS.map(([w, r]) => buildTryView(w, r)), []);
 
+  const later = (ms, fn) => { st.current.timers.push(setTimeout(fn, ms)); };
+  const clearAll = () => { st.current.timers.forEach(clearTimeout); st.current.timers = []; st.current.waiting = null; };
+  const pick = (row, v) => { st.current.sel = { ...st.current.sel, [row]: v }; setSel(st.current.sel); };
+
+  const runScene = (n, intro) => {
+    st.current.timers = [];
+    const [w, r] = TRY_SCENES[n];
+    const next = buildTryView(w, r);
+    const changed = intro ? TRY_ROWS : TRY_ROWS.filter(k => tryRowSig(st.current.content, k) !== tryRowSig(next, k));
+    let t = intro ? 350 : 0;
+    const tapOn = (row, v) => {
+      later(t, () => setTap({ row, v, key: Date.now(), pressed: true }));
+      later(t + 160, () => { setTap(x => (x ? { ...x, pressed: false } : x)); pick(row, v); });
+      t += TRY_TAP_MS;
+    };
+    if (st.current.sel.who !== w) tapOn('who', w);
+    if (st.current.sel.rides !== r) tapOn('rides', r);
+    if (!intro) {
+      later(t, () => setShown(s => { const x = new Set(s); changed.forEach(k => x.delete(k)); return x; }));
+      t += 400;
+    }
+    later(t, () => { setContent(next); st.current.content = next; onAuto(w, r); });
+    t += 60;
+    changed.forEach((k, i) => later(t + i * TRY_LINE_MS, () => {
+      setShown(s => new Set([...s, k]));
+      if (!intro) setFlash(f => new Set([...f, k]));
+    }));
+    t += changed.length * TRY_LINE_MS + TRY_HOLD_MS;
+    later(t, () => {
+      setFlash(new Set()); setTap(null);
+      const go = () => runScene((n + 1) % TRY_SCENES.length, false);
+      if (st.current.playing && !st.current.hovering) go(); else st.current.waiting = go;
+    });
+  };
+  const resumeIfWaiting = () => {
+    if (st.current.playing && !st.current.hovering && st.current.waiting) { const go = st.current.waiting; st.current.waiting = null; go(); }
+  };
+
+  // Reduced motion: show the first family's day, fully built, and stay still.
+  // Otherwise start once the questions and the day title are on screen, so phones see it from the beginning.
   useEffect(() => {
-    try {
-      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-      setReduced(mq.matches);
-      const on = (e) => setReduced(e.matches);
-      mq.addEventListener ? mq.addEventListener('change', on) : mq.addListener(on);
-      return () => { mq.removeEventListener ? mq.removeEventListener('change', on) : mq.removeListener(on); };
-    } catch { return undefined; }
+    let still = false;
+    try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { still = false; }
+    if (still) {
+      setReduced(true); st.current.playing = false; setPlaying(false);
+      pick('who', first[0]); pick('rides', first[1]); setShown(new Set(TRY_ROWS));
+      return undefined;
+    }
+    const start = () => { if (st.current.started) return; st.current.started = true; runScene(0, true); };
+    let io = null;
+    if (typeof IntersectionObserver !== 'undefined' && startRef.current) {
+      io = new IntersectionObserver((entries) => { if (entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.99)) { io.disconnect(); start(); } }, { threshold: 1 });
+      io.observe(startRef.current);
+    } else {
+      later(600, start);
+    }
+    return () => { if (io) io.disconnect(); clearAll(); };
   }, []);
 
-  const running = playing && !hovering && !reduced;
-  useEffect(() => {
-    if (!running) return undefined;
-    const t = setTimeout(() => {
-      const n = (scene + 1) % TRY_SCENES.length;
-      setScene(n);
-      onAuto(TRY_SCENES[n][0], TRY_SCENES[n][1]);
-    }, TRY_SCENE_MS);
-    return () => clearTimeout(t);
-  }, [running, scene]);
+  // A real tap stops the show and shows that family's day straight away.
+  const showNow = (w, r) => {
+    clearAll(); st.current.started = true; st.current.playing = false; setPlaying(false);
+    const next = buildTryView(w, r);
+    pick('who', w); pick('rides', r);
+    setContent(next); st.current.content = next;
+    setShown(new Set(TRY_ROWS)); setFlash(new Set()); setTap(null);
+    onAuto(w, r);
+  };
+  const pickWho = (v) => { showNow(v, st.current.sel.rides || first[1]); onWho(v); };
+  const pickRides = (v) => { showNow(st.current.sel.who || first[0], v); onRides(v); };
+  const togglePlay = () => {
+    const now = !st.current.playing;
+    st.current.playing = now; setPlaying(now);
+    if (!now) return;
+    if (st.current.waiting) { resumeIfWaiting(); return; }
+    if (!st.current.timers.length) {
+      const idx = TRY_SCENES.findIndex(([w, r]) => w === st.current.sel.who && r === st.current.sel.rides);
+      runScene((idx + 1) % TRY_SCENES.length, false);
+    }
+  };
+  const onPointerEnter = (e) => { if (e.pointerType === 'mouse') st.current.hovering = true; };
+  const onPointerLeave = (e) => { if (e.pointerType === 'mouse') { st.current.hovering = false; resumeIfWaiting(); } };
 
-  const pickWho = (v) => { setPlaying(false); onWho(v); };
-  const pickRides = (v) => { setPlaying(false); onRides(v); };
-
-  const view = React.useMemo(() => {
-    const intensity = tryIntensity(who, rides);
-    const a = { ...TRY_BASE, party: TRY_PARTY[who], intensity };
-    const days = generateStubDays(a, {});
-    const i = Math.max(0, days.findIndex(d => d.park === 'Magic Kingdom'));
-    const day = days[i];
-    const rope = getRopeDropTargets('Magic Kingdom', intensity).slice(0, 2);
-    const ll = getLLTargets('Magic Kingdom', intensity).filter(t => !rope.includes(t)).slice(0, 2);
-    const single = getSinglePassPick('Magic Kingdom', intensity);
-    const kids = hasChildren(a);
-    const heights = kids ? rope.map(rideHeightCm).filter(Boolean) : [];
-    const limited = [...rope, ...ll].filter(n => rideHeightCm(n));
-    const why = [`Magic Kingdom has the most to do, so it gets your first full day while everyone's fresh. You land in the evening, so Day 1 is a gentle few hours at ${days[0].park}.`];
-    if (who === 'toddler' && limited.length) why.push(`With a toddler, use Rider Switch on ${shortRide(limited[0])}: one of you rides while the other waits, then you swap without queuing again.`);
-    else if (who === 'teens' && rides === 'big') why.push(`${andList(rope.map(shortRide))} first, before the queues build.`);
-    return {
-      key: `${who}-${rides}`,
-      dayNo: i + 1,
-      date: day && day.date ? day.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '',
-      rows: [
-        ['Morning', `Rope drop ${rope.map(shortRide).join(', then ')}`, `Leave 75 minutes before opening.${heights.length ? ` Minimum heights ${andList(heights.map(h => `${h}cm`))}.` : ''}`],
-        ['Midday', `Multi Pass: ${andList(ll.map(shortRide))}`, single && !rope.includes(single) ? `${shortRide(single)} needs a Single Pass if it's a must-do.` : 'Lunch in the park. Booking a table? 11am beats the rush.'],
-        ['Evening', 'Happily Ever After fireworks', 'Claim a spot on the hub grass 60 to 90 minutes early.'],
-      ],
-      why,
-      chips: days.slice(0, 5).map((d, k) => [String(k + 1), d.park]),
-      more: Math.max(0, days.length + 1 - 5), // + the flying-home day
-      whoLine: TRY_WHO_LINE[who],
-    };
-  }, [who, rides]);
-
-  // which lines changed since the last family, so they can light up
-  const changed = view.rows.map((r, k) => !!prevRows.current && (prevRows.current[k][1] !== r[1] || prevRows.current[k][2] !== r[2]));
-  useEffect(() => { prevRows.current = view.rows; }, [view]);
+  const fade = (k, extra = {}) => ({
+    opacity: shown.has(k) ? 1 : 0,
+    transform: shown.has(k) ? 'none' : 'translateY(6px)',
+    transition: 'opacity 0.4s ease, transform 0.4s ease',
+    ...extra,
+  });
+  const v = content;
+  const sans = { fontFamily: 'Helvetica, Arial, sans-serif' };
+  const serif = { fontFamily: 'Georgia, serif' };
+  const tapFor = (row, val) => (tap && tap.row === row && tap.v === val ? tap : null);
+  // The live text sits on top of invisible copies of every family's version, so the line is always
+  // as tall as its longest version and the card never jumps.
+  const stack = (render) => (
+    <div className="grid min-w-0">
+      {ghosts.map((g, i) => <div key={i} aria-hidden="true" style={{ gridArea: '1 / 1', visibility: 'hidden' }}>{render(g, true)}</div>)}
+      <div style={{ gridArea: '1 / 1' }}>{render(v, false)}</div>
+    </div>
+  );
+  const heights = (h, ghost) => (
+    <div className="flex items-center gap-1.5 mt-1 min-h-[20px]">
+      {h.length > 0 && <span className="text-[9px] tracking-[0.12em] uppercase text-stone-500" style={sans}>Min height</span>}
+      {h.map((cm, i) => (
+        <span key={`${cm}-${i}-${shown.has('morning') ? 'on' : 'off'}`} className={`text-[10.5px] px-1.5 rounded ${!ghost && shown.has('morning') ? 'wished-pop' : ''}`}
+          style={{ ...sans, border: '1px solid #c9a94e', color: '#7b6224', background: '#fbf6e9', animationDelay: `${180 + i * 140}ms` }}>{cm}cm</span>
+      ))}
+      {h.length === 0 && <span className="text-[11px] italic text-stone-500" style={serif}>No height limits to plan around.</span>}
+    </div>
+  );
+  const row = (k, label) => (
+    <div className={`flex gap-3 py-1.5 px-1 -mx-1 rounded ${flash.has(k) ? 'wished-flash' : ''}`} style={fade(k)}>
+      <span className="w-[50px] shrink-0 pt-[4px] text-[9px] tracking-[0.12em] uppercase text-stone-500" style={sans}>{label}</span>
+      {stack((x, ghost) => (
+        <>
+          <div className="text-[13.5px] text-stone-900 leading-snug" style={serif}>{x[k].main}</div>
+          <div className="text-[11.5px] text-stone-500 leading-snug mt-0.5" style={serif}>{x[k].sub}</div>
+          {k === 'morning' && heights(x.morning.heights, ghost)}
+        </>
+      ))}
+    </div>
+  );
 
   return (
     <div className="rounded-lg max-w-sm mb-3 overflow-hidden" style={{ border: '1px solid #e7ddc8', background: 'linear-gradient(180deg,#fdfaf3 0%,#f6efe0 100%)', boxShadow: '0 14px 36px -16px rgba(28,25,23,0.32)' }}
-      onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)}
-      onFocus={() => setHovering(true)} onBlur={() => setHovering(false)}>
+      onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       <style>{TRY_CSS}</style>
-      <div key={view.key} className="wished-pulse px-5 pt-4 pb-4" style={{ borderLeft: '4px solid #c9a94e' }}>
-        <div className="flex items-baseline justify-between gap-3 mb-2.5">
-          <div className="text-[10px] tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>Watch it change for each family</div>
+      <div className="px-5 pt-4 pb-4" style={{ borderLeft: '4px solid #c9a94e' }}>
+        <div className="flex items-baseline justify-between gap-3 mb-3">
+          <div className="text-[10px] tracking-[0.18em] uppercase" style={{ ...sans, color: '#7b6224' }}>Watch it plan for each family</div>
           {!reduced && (
-            <button type="button" onClick={() => setPlaying(p => !p)} className="text-[10px] tracking-[0.14em] uppercase text-stone-500 min-h-[28px]" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }} aria-label={playing ? 'Pause the example' : 'Play the example'}>
+            <button type="button" onClick={togglePlay} className="text-[10px] tracking-[0.14em] uppercase text-stone-500 min-h-[28px]" style={sans} aria-label={playing ? 'Pause the example' : 'Play the example'}>
               {playing ? 'Pause' : 'Play'}
             </button>
           )}
         </div>
-        <div className="flex flex-wrap gap-1.5 mb-2" role="group" aria-label="Who's coming">
-          <TryPill on={who === 'toddler'} label="A toddler" onClick={() => pickWho('toddler')} />
-          <TryPill on={who === 'kids'} label="Primary-age kids" onClick={() => pickWho('kids')} />
-          <TryPill on={who === 'teens'} label="Teenagers" onClick={() => pickWho('teens')} />
+        <div className="text-[9px] tracking-[0.14em] uppercase text-stone-500 mb-1.5" style={sans}>Who's coming?</div>
+        <div className="flex flex-wrap gap-1.5 mb-2.5" role="group" aria-label="Who's coming">
+          {[['toddler', 'A toddler'], ['kids', 'Primary-age kids'], ['teens', 'Teenagers']].map(([val, label]) => {
+            const tp = tapFor('who', val);
+            return <TryPill key={val} on={sel.who === val} label={label} onClick={() => pickWho(val)} tapKey={tp ? tp.key : null} pressed={!!(tp && tp.pressed)} />;
+          })}
         </div>
-        <div className="flex flex-wrap gap-1.5 mb-3" role="group" aria-label="Which rides">
-          <TryPill on={rides === 'gentle'} label="Family rides" onClick={() => pickRides('gentle')} />
-          <TryPill on={rides === 'big'} label="The big ones" onClick={() => pickRides('big')} />
+        <div className="text-[9px] tracking-[0.14em] uppercase text-stone-500 mb-1.5" style={sans}>Which rides?</div>
+        <div className="flex flex-wrap gap-1.5 mb-4" role="group" aria-label="Which rides">
+          {[['gentle', 'Family rides'], ['big', 'The big ones']].map(([val, label]) => {
+            const tp = tapFor('rides', val);
+            return <TryPill key={val} on={sel.rides === val} label={label} onClick={() => pickRides(val)} tapKey={tp ? tp.key : null} pressed={!!(tp && tp.pressed)} />;
+          })}
         </div>
-        <div className="h-[2px] mb-3 rounded-full overflow-hidden" style={{ background: '#ece3cf' }} aria-hidden="true">
-          {running && <div key={`bar-${scene}`} className="wished-bar h-full" style={{ background: '#c9a94e' }} />}
-        </div>
-        <div className="wished-in" aria-live={running ? 'off' : 'polite'}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[17px] text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>Day {view.dayNo} · Magic Kingdom</span>
-            <span className="text-[10px] tracking-[0.12em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{view.date}</span>
+        <div className="pt-3" style={{ borderTop: '1px solid #ece3cf' }} aria-live={playing ? 'off' : 'polite'}>
+          <div ref={startRef} className="flex items-baseline justify-between gap-3">
+            <span className="text-[17px] text-stone-900" style={serif}>Day {v.dayNo} · Magic Kingdom</span>
+            <span className="text-[10px] tracking-[0.12em] uppercase text-stone-500 shrink-0" style={sans}>{v.date}</span>
           </div>
-          <div className="text-[12px] text-stone-500 mb-2.5" style={{ fontFamily: 'Georgia, serif' }}>{view.whoLine}, two weeks in August</div>
-          {view.rows.map(([t, main, sub], k) => (
-            <div key={t} className={`flex gap-3 py-1.5 px-1 -mx-1 ${changed[k] ? 'wished-flash' : ''}`}>
-              <span className="w-[50px] shrink-0 pt-[4px] text-[9px] tracking-[0.12em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{t}</span>
-              <div className="min-w-0">
-                <div className="text-[13.5px] text-stone-900 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>{main}</div>
-                <div className="text-[11.5px] text-stone-500 leading-snug mt-0.5" style={{ fontFamily: 'Georgia, serif' }}>{sub}</div>
-              </div>
-            </div>
-          ))}
-          <div className="mt-3 px-3 py-2.5 rounded" style={{ background: 'rgba(154,123,46,0.07)', borderLeft: '2px solid #c9a94e' }}>
+          <div className={`text-[12px] leading-snug text-stone-500 mb-2 rounded ${flash.has('who') ? 'wished-flash' : ''}`} style={fade('who', serif)}>{stack(x => <>{x.who}, two weeks in August</>)}</div>
+          {row('morning', 'Morning')}
+          {row('midday', 'Midday')}
+          {row('evening', 'Evening')}
+          <div className={`mt-3 px-3 py-2.5 rounded ${flash.has('why') ? 'wished-flash' : ''}`} style={fade('why', { background: 'rgba(154,123,46,0.07)', borderLeft: '2px solid #c9a94e', transform: shown.has('why') ? 'none' : 'translateY(10px)' })}>
             <div className="flex items-center gap-1.5 mb-1">
               <WishStar size={12} />
-              <span className="text-[10px] tracking-[0.16em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>Why Magic Kingdom today</span>
+              <span className="text-[10px] tracking-[0.16em] uppercase" style={{ ...sans, color: '#7b6224' }}>Why Magic Kingdom today</span>
             </div>
-            {view.why.map((w, k) => <p key={k} className={`text-[12px] text-stone-700 leading-snug ${k ? 'mt-1.5' : ''}`} style={{ fontFamily: 'Georgia, serif' }}>{w}</p>)}
+            {stack(x => x.why.map((w, k) => <p key={k} className={`text-[12px] text-stone-700 leading-snug ${k ? 'mt-1.5' : ''}`} style={serif}>{w}</p>))}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            {view.chips.map(([n, pk]) => {
-              const t = dayTone(pk);
-              const here = Number(n) === view.dayNo;
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" style={fade('chips')}>
+            {v.chips.map(([n, pk]) => {
+              const tone = dayTone(pk);
+              const here = Number(n) === v.dayNo;
               return (
-                <span key={n} className="text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap" style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${t.edge}`, background: here ? t.open : t.closed, color: t.ink, fontWeight: here ? 600 : 400 }}>{n} · {dayLabel(pk)}</span>
+                <span key={n} className="text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap" style={{ ...sans, border: `1px solid ${tone.edge}`, background: here ? tone.open : tone.closed, color: tone.ink, fontWeight: here ? 600 : 400 }}>{n} · {dayLabel(pk)}</span>
               );
             })}
-            <span className="text-[10.5px] text-stone-500 italic" style={{ fontFamily: 'Georgia, serif' }}>and {view.more} more days</span>
+            <span className="text-[10.5px] text-stone-500 italic" style={serif}>and {v.more} more days</span>
           </div>
         </div>
-        <button type="button" onClick={onBuild} className="mt-4 min-h-[36px] text-[11px] tracking-[0.16em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>
+        <button type="button" onClick={onBuild} className="mt-4 min-h-[36px] text-[11px] tracking-[0.16em] uppercase" style={{ ...sans, color: '#7b6224' }}>
           Build your own plan →
         </button>
       </div>
@@ -681,8 +782,8 @@ function TryPlanCard({ who, rides, onAuto, onWho, onRides, onBuild }) {
 }
 
 function Intro({ onStart, onStartWith = null }) {
-  const [tryWho, setTryWho] = useState('kids');
-  const [tryRides, setTryRides] = useState('gentle');
+  const [tryWho, setTryWho] = useState(TRY_SCENES[0][0]);
+  const [tryRides, setTryRides] = useState(TRY_SCENES[0][1]);
   const [touched, setTouched] = useState(false);
   const startWithPicks = () => {
     track('hero_try_build_clicked', { who: tryWho, rides: tryRides });
@@ -719,7 +820,7 @@ function Intro({ onStart, onStartWith = null }) {
 
         <div className="mb-8">{CTA}</div>
 
-        <TryPlanCard who={tryWho} rides={tryRides}
+        <TryPlanCard
           onAuto={(w, r) => { setTryWho(w); setTryRides(r); }}
           onWho={(v) => { setTryWho(v); setTouched(true); track('hero_try_changed', { who: v, rides: tryRides }); }}
           onRides={(v) => { setTryRides(v); setTouched(true); track('hero_try_changed', { who: tryWho, rides: v }); }}
