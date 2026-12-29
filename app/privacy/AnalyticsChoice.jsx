@@ -59,21 +59,21 @@ export default function AnalyticsChoice() {
     state === "browser" ? "Your browser sends Do Not Track or Global Privacy Control, so Wished never turns analytics on here." : "";
 
   return (
-    <div className="rounded-lg px-5 py-4" style={{ border: "1px solid rgba(154,123,46,0.35)", background: "#fbf8f1" }} aria-live="polite">
-      <div className="text-xs tracking-[0.2em] uppercase mb-1" style={{ ...sans, color: "#7b6224" }}>
+    <div className="rounded-lg px-5 py-4" style={{ border: "1px solid rgba(144,101,45,0.35)", background: "#fbf8f1" }} aria-live="polite">
+      <div className="text-xs tracking-[0.2em] uppercase mb-1" style={{ ...sans, color: "#7b5a28" }}>
         Analytics on this device
       </div>
       <div className="text-xl text-stone-900 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>{label}</div>
       {note && <p className="text-[15px] text-stone-600 leading-relaxed mb-3">{note}</p>}
       {state === "on" && (
         <button type="button" onClick={turnOff} className="min-h-[44px] px-5 text-sm tracking-[0.12em] uppercase rounded-md"
-          style={{ ...sans, background: "#1c1917", color: "#f4f1ea" }}>
+          style={{ ...sans, background: "#29233d", color: "#fbf7ee" }}>
           Turn analytics off
         </button>
       )}
       {state === "off" && (
         <button type="button" onClick={turnOn} className="min-h-[44px] px-5 text-sm tracking-[0.12em] uppercase rounded-md"
-          style={{ ...sans, border: "1px solid #9a7b2e", color: "#7b6224", background: "transparent" }}>
+          style={{ ...sans, border: "1px solid #90652d", color: "#7b5a28", background: "transparent" }}>
           Turn analytics back on
         </button>
       )}

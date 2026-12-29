@@ -7,7 +7,7 @@ export function GuideLayout({ active, eyebrow, title, intro, children }) {
     <div
       className="min-h-screen w-full"
       style={{
-        background: "linear-gradient(180deg, #f4f1ea 0%, #ebe5d8 100%)",
+        background: "radial-gradient(760px 460px at 92% 0%, rgba(241,231,243,0.95) 0%, rgba(241,231,243,0) 72%), linear-gradient(180deg, #faf7ef 0px, #f4f0e8 900px, #f4f0e8 100%)",
         fontFamily: 'var(--font-wished)',
       }}
     >
@@ -17,7 +17,7 @@ export function GuideLayout({ active, eyebrow, title, intro, children }) {
         <div className="mb-12">
           <div
             className="text-xs tracking-[0.3em] uppercase mb-4"
-            style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
+            style={{ fontFamily: 'var(--font-wished)', color: "#90652d" }}
           >
             {eyebrow}
           </div>
@@ -33,7 +33,7 @@ export function GuideLayout({ active, eyebrow, title, intro, children }) {
           <Link href="/" style={{ textDecoration: "none" }}>
             <span
               className="inline-flex items-center gap-2 text-xs tracking-[0.2em] uppercase transition-colors"
-              style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
+              style={{ fontFamily: 'var(--font-wished)', color: "#90652d" }}
             >
               ← Build your plan with Wished
             </span>
@@ -60,10 +60,10 @@ export function Section({ heading, children }) {
 
 export function Tip({ label, children }) {
   return (
-    <div className="p-4 bg-stone-100/70" style={{ borderLeft: "2px solid #9a7b2e" }}>
+    <div className="p-4 bg-stone-100/70" style={{ borderLeft: "2px solid #90652d" }}>
       <div
         className="text-xs tracking-[0.2em] uppercase mb-1.5"
-        style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
+        style={{ fontFamily: 'var(--font-wished)', color: "#90652d" }}
       >
         {label || "Insider tip"}
       </div>

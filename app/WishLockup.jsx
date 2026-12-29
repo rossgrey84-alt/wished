@@ -2,7 +2,7 @@
 // twinkle star top right. One component for every page header and the printed plan.
 // `height` sets the size in px (roughly the cap-to-baseline height of the word).
 export default function WishLockup({ height = 28, dark = false, className = '' }) {
-  const ink = dark ? '#f4f1ea' : '#8a642b';
+  const ink = dark ? '#fbf7ee' : '#8a642b';
   const star = dark ? '#e0bd79' : '#a57736';
   const size = Math.round(height * 1.05);
   return (

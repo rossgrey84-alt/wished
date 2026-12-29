@@ -39,9 +39,9 @@ function SiteFooter() {
     { href: "/privacy", label: "Privacy" },
   ];
   return (
-    <footer className="no-print print:hidden w-full" style={{ background: "#ebe5d8" }}>
+    <footer className="no-print print:hidden w-full" style={{ background: "#f4f0e8" }}>
       <div className="max-w-3xl mx-auto px-6 pb-12">
-        <div className="h-px w-full mb-6" style={{ background: "rgba(154,123,46,0.35)" }}></div>
+        <div className="h-px w-full mb-6" style={{ background: "rgba(144,101,45,0.35)" }}></div>
         <nav
           className="flex flex-wrap items-center gap-x-6 gap-y-0 mb-4"
           style={{ fontFamily: 'var(--font-wished)' }}
@@ -50,25 +50,25 @@ function SiteFooter() {
             <Link
               key={l.href}
               href={l.href}
-              className="text-xs tracking-[0.18em] uppercase inline-flex items-center min-h-[44px]"
-              style={{ color: "#57534e", textDecoration: "none" }}
+              className="text-[13px] font-bold inline-flex items-center min-h-[44px]"
+              style={{ color: "#51475e", textDecoration: "none" }}
             >
               {l.label}
             </Link>
           ))}
           <a
             href="mailto:hello@getwished.com"
-            className="text-xs tracking-[0.08em] inline-flex items-center min-h-[44px]"
-            style={{ color: "#57534e", textDecoration: "none" }}
+            className="text-[13px] font-bold inline-flex items-center min-h-[44px]"
+            style={{ color: "#51475e", textDecoration: "none" }}
           >
             hello@getwished.com
           </a>
         </nav>
-        <p className="text-sm leading-relaxed max-w-xl" style={{ color: "#57534e", fontFamily: 'var(--font-wished)' }}>
+        <p className="text-sm leading-relaxed max-w-xl" style={{ color: "#635d70", fontFamily: 'var(--font-wished)' }}>
           Wished is an independent planner, made in the UK. It is not affiliated with, endorsed by or
           sponsored by Disney. Walt Disney World and its park and attraction names are trademarks of Disney.
         </p>
-        <p className="text-xs mt-3" style={{ color: "#57534e", fontFamily: 'var(--font-wished)' }}>
+        <p className="text-xs mt-3" style={{ color: "#635d70", fontFamily: 'var(--font-wished)' }}>
           &copy; {new Date().getFullYear()} Wished
         </p>
       </div>
@@ -79,7 +79,7 @@ function SiteFooter() {
 export default function RootLayout({ children }) {
   return (
     <html lang="en-GB">
-      <body style={{ background: "#ebe5d8" }}>
+      <body style={{ background: "#f4f0e8" }}>
         {children}
         <SiteFooter />
       </body>
