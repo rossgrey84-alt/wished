@@ -35,11 +35,11 @@ export default function AboutPage() {
           alt="Me and my wife under the castle archway at Magic Kingdom"
           loading="lazy"
           className="w-full rounded-lg"
-          style={{ border: "1px solid rgba(120,113,108,0.25)" }}
+          style={{ border: "1px solid rgba(116,107,128,0.25)" }}
         />
         <figcaption
           className="mt-2 text-center text-xs tracking-[0.18em] uppercase"
-          style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
+          style={{ fontFamily: 'var(--font-wished)', color: "#90652d" }}
         >
           Under the castle, Magic Kingdom
         </figcaption>
@@ -73,7 +73,7 @@ export default function AboutPage() {
         <p>That's all Wished is. The plan I wish I'd had.</p>
         <p
           className="text-sm tracking-[0.18em] uppercase pt-2"
-          style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
+          style={{ fontFamily: 'var(--font-wished)', color: "#90652d" }}
         >
           — Ross
         </p>

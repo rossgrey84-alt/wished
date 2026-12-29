@@ -68,14 +68,14 @@ export default function GuidesPage() {
             <div className="group cursor-pointer">
               <h2
                 className="text-2xl font-semibold tracking-tight mb-2 leading-tight transition-colors"
-                style={{ fontFamily: 'var(--font-display)', color: "#1c1917" }}
+                style={{ fontFamily: 'var(--font-display)', color: "#29233d" }}
               >
                 {g.title}
               </h2>
               <p className="text-stone-700 leading-relaxed">{g.blurb}</p>
               <span
                 className="inline-block mt-2 text-xs tracking-[0.2em] uppercase"
-                style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
+                style={{ fontFamily: 'var(--font-wished)', color: "#90652d" }}
               >
                 Read →
               </span>
