@@ -551,10 +551,41 @@ const andList = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[
 // Hovering waits, a real tap stops it on that family, and reduced motion keeps it still.
 const TRY_HOLD_MS = 4500;
 const TRY_CSS = `
-@keyframes wishedFlash { 0% { background: rgba(201,169,78,0.30); } 100% { background: rgba(201,169,78,0); } }
+@keyframes wishedFlash { 0% { background: rgba(201,169,78,0.22); } 100% { background: rgba(201,169,78,0); } }
 .wished-flash { animation: wishedFlash 1.8s ease-out; }
-@media (prefers-reduced-motion: reduce) { .wished-flash { animation: none !important; } }
+.wished-dust { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 2; }
+.wished-twinkle { position: absolute; opacity: 0; transform: translate(-50%,-50%) scale(0); animation: wishedTwinkle 1s ease-out forwards; }
+.wished-twinkle svg { display: block; }
+@keyframes wishedTwinkle {
+  0% { opacity: 0; transform: translate(-50%,-50%) scale(0) rotate(0deg); }
+  30% { opacity: 1; transform: translate(-50%,-50%) scale(1.15) rotate(25deg); }
+  100% { opacity: 0; transform: translate(-50%,-90%) scale(0.3) rotate(80deg); }
+}
+@media (prefers-reduced-motion: reduce) { .wished-flash { animation: none !important; } .wished-dust { display: none; } }
 `;
+
+// Magic dust: a quick burst of Wished twinkles over whatever just changed. Positions are fixed
+// for each burst, so re-renders don't move them. Hidden when the device asks for reduced motion.
+function SparkleBurst({ seed, count = 5 }) {
+  const dots = React.useMemo(() => {
+    let x = (seed * 7919 + 104729) % 233280;
+    const rnd = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; };
+    const golds = ['#c9a94e', '#b8902f', '#d9b552', '#9a7b2e'];
+    return Array.from({ length: count }, (_, i) => ({
+      left: 4 + rnd() * 92, top: 8 + rnd() * 84, size: Math.round(10 + rnd() * 9),
+      delay: Math.round(rnd() * 420), color: golds[i % golds.length],
+    }));
+  }, [seed, count]);
+  return (
+    <span className="wished-dust" aria-hidden="true">
+      {dots.map((d, i) => (
+        <span key={i} className="wished-twinkle" style={{ left: `${d.left}%`, top: `${d.top}%`, animationDelay: `${d.delay}ms` }}>
+          <WishStar size={d.size} color={d.color} />
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function buildTryView(fam) {
   const f = TRY_FAMILIES[fam];
@@ -643,7 +674,8 @@ function TryPlanCard({ onAuto, onPick, onBuild }) {
   const row = (k, name) => {
     const Icon = SlotIcon[k];
     return (
-      <div key={keyFor(k)} className={`flex gap-3 py-2 px-2 -mx-2 rounded-lg ${lit(k) ? 'wished-flash' : ''}`} style={{ borderTop: k === 'morning' ? 'none' : '1px solid #efe8d8' }}>
+      <div key={keyFor(k)} className={`relative flex gap-3 py-2 px-2 -mx-2 rounded-lg ${lit(k) ? 'wished-flash' : ''}`} style={{ borderTop: k === 'morning' ? 'none' : '1px solid #efe8d8' }}>
+        {lit(k) && <SparkleBurst seed={flash.key * 10 + { morning: 2, afternoon: 4, evening: 6 }[k]} count={6} />}
         <span className="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: '#f4ecd9', color: '#9a7b2e' }} aria-hidden="true"><Icon size={17} strokeWidth={2} /></span>
         <div className="min-w-0 flex-1">
           <div className={`${label} text-stone-500`}>{name}</div>
@@ -676,8 +708,9 @@ function TryPlanCard({ onAuto, onPick, onBuild }) {
             const on = fam === k;
             return (
               <button key={k} type="button" onClick={() => pick(k)} aria-pressed={on}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[48px] px-2 rounded-xl text-[13px] md:text-[14px] font-bold"
+                className="relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[48px] px-2 rounded-xl text-[13px] md:text-[14px] font-bold"
                 style={{ border: `1px solid ${on ? '#1c1917' : '#e2d9c6'}`, background: on ? '#1c1917' : '#fff', color: on ? '#f4f1ea' : '#44403c', transition: 'background 0.25s, color 0.25s, border-color 0.25s' }}>
+                {on && flash.key > 0 && <SparkleBurst key={flash.key} seed={flash.key * 10 + 3} count={5} />}
                 <Icon size={16} strokeWidth={2.2} aria-hidden="true" />{TRY_FAMILIES[k].label}
               </button>
             );
@@ -688,7 +721,10 @@ function TryPlanCard({ onAuto, onPick, onBuild }) {
         <div className="flex items-start justify-between gap-3 mb-1">
           <div>
             <div className="text-[21px] md:text-[23px] font-extrabold text-stone-900 leading-tight">Magic Kingdom</div>
-            <div key={keyFor('who')} className={`text-[13px] text-stone-500 rounded ${lit('who') ? 'wished-flash' : ''}`}>{stack(v => v.who)}</div>
+            <div key={keyFor('who')} className={`relative text-[13px] text-stone-500 rounded ${lit('who') ? 'wished-flash' : ''}`}>
+              {lit('who') && <SparkleBurst seed={flash.key * 10 + 1} count={3} />}
+              {stack(v => v.who)}
+            </div>
           </div>
           <div className="shrink-0 text-right">
             <div className={`${label} text-stone-900`}>Day {view.dayNo}</div>
@@ -698,8 +734,9 @@ function TryPlanCard({ onAuto, onPick, onBuild }) {
         {row('morning', 'Morning')}
         {row('afternoon', 'Afternoon')}
         {row('evening', 'Evening')}
-        <div key={keyFor('why')} className={`mt-1 px-3 py-2 rounded-lg text-[13.5px] leading-snug text-stone-700 ${lit('why') ? 'wished-flash' : ''}`}
+        <div key={keyFor('why')} className={`relative mt-1 px-3 py-2 rounded-lg text-[13.5px] leading-snug text-stone-700 ${lit('why') ? 'wished-flash' : ''}`}
           style={{ background: '#f8f0dd', border: '1px solid #eadcb8' }}>
+          {lit('why') && <SparkleBurst seed={flash.key * 10 + 7} count={7} />}
           {stack(v => <><span style={{ color: '#9a7b2e' }}>✦ </span><strong className="font-bold text-stone-900">Why Wished chose this:</strong> {v.why}</>)}
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-3 mb-2">
