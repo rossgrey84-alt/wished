@@ -1,5 +1,25 @@
-"use client";
 import { GuideLayout, Section, Tip } from "../GuideLayout";
+
+export const metadata = {
+  title: "What to pack for a Disney World park day",
+  description: "What earns its place in your park bag in the Florida heat, from a battery pack to blister tape, and what to leave at home.",
+  alternates: { canonical: "/what-to-pack" },
+  openGraph: {
+    type: "article",
+    siteName: "Wished",
+    locale: "en_GB",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "Wished" }],
+    url: "/what-to-pack",
+    title: "What to pack for a Disney World park day",
+    description: "What earns its place in your park bag in the Florida heat, from a battery pack to blister tape, and what to leave at home.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/opengraph-image.png"],
+    title: "What to pack for a Disney World park day",
+    description: "What earns its place in your park bag in the Florida heat, from a battery pack to blister tape, and what to leave at home.",
+  },
+};
 
 export default function WhatToPackPage() {
   return (
@@ -47,8 +67,9 @@ export default function WhatToPackPage() {
             poncho beats the twelve-dollar one at the gate, and folds away to nothing.
           </li>
           <li>
-            <strong>A physical ID and a hard copy of any insurance card.</strong> Systems go down;
-            always have a backup that doesn't rely on your phone.
+            <strong>A photo of your passport and your travel insurance details.</strong> Leave the
+            passport in the hotel safe, but keep the policy number and emergency line where you can
+            find them without your phone. Systems go down.
           </li>
         </ul>
       </Section>
@@ -59,13 +80,18 @@ export default function WhatToPackPage() {
         </p>
         <ul className="list-none space-y-2 pl-0">
           <li>
-            <strong>A gallon zip-lock bag.</strong> Keeps phones and wallets dry on water rides like
+            <strong>A large zip-lock freezer bag.</strong> Keeps phones and wallets dry on water rides like
             Tiana's Bayou Adventure, and doubles as storage for wet swimwear.
           </li>
           <li>
             <strong>Blister tape or moleskin.</strong> Apply to any hot spot on your feet the second
             you feel friction — not after the blister forms. With this much walking, this is the
             difference between a good day and a limping one.
+          </li>
+          <li>
+            <strong>A US plug adaptor and a multi-port USB charger.</strong> US sockets need a
+            different plug. One multi-port charger means one adaptor charges the whole family's
+            phones overnight.
           </li>
           <li>
             <strong>A cooling towel or neck fan.</strong> Genuinely worth it from May through
