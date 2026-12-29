@@ -1,5 +1,6 @@
-import "@fontsource-variable/nunito/wght.css";
-import "@fontsource-variable/nunito/wght-italic.css";
+import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/fraunces/opsz-italic.css";
+import "@fontsource-variable/manrope/wght.css";
 import "./globals.css";
 import Link from "next/link";
 

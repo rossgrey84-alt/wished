@@ -67,8 +67,8 @@ export default function GuidesPage() {
           <Link key={g.href} href={g.href} className="block" style={{ textDecoration: "none" }}>
             <div className="group cursor-pointer">
               <h2
-                className="text-2xl font-bold mb-2 leading-tight transition-colors"
-                style={{ fontFamily: 'var(--font-wished)', color: "#1c1917" }}
+                className="text-2xl font-semibold tracking-tight mb-2 leading-tight transition-colors"
+                style={{ fontFamily: 'var(--font-display)', color: "#1c1917" }}
               >
                 {g.title}
               </h2>

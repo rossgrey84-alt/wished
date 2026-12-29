@@ -21,7 +21,7 @@ export function GuideLayout({ active, eyebrow, title, intro, children }) {
           >
             {eyebrow}
           </div>
-          <h1 className="text-4xl md:text-5xl text-stone-900 font-extrabold mb-6 leading-tight">
+          <h1 className="text-4xl md:text-5xl text-stone-900 font-semibold tracking-tight mb-6 leading-tight" style={{ fontFamily: "var(--font-display)" }}>
             {title}
           </h1>
           <p className="text-lg text-stone-700 leading-relaxed max-w-2xl">{intro}</p>
@@ -48,8 +48,8 @@ export function Section({ heading, children }) {
   return (
     <section>
       <h2
-        className="text-2xl text-stone-900 font-bold mb-4 leading-tight"
-        style={{ fontFamily: 'var(--font-wished)' }}
+        className="text-2xl text-stone-900 font-semibold tracking-tight mb-4 leading-tight"
+        style={{ fontFamily: 'var(--font-display)' }}
       >
         {heading}
       </h2>

@@ -13,7 +13,7 @@ export default function SiteHeader({ active }) {
     <header className="mb-12">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
         <Link href="/" style={{ textDecoration: "none" }} aria-label="Wished home">
-          <WishLockup height={28} className="h-6 md:h-7 w-auto" />
+          <WishLockup height={27} />
         </Link>
         <nav className="flex items-center gap-5 flex-wrap">
           {links.map((l) => (
