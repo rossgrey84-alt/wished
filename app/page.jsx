@@ -2567,7 +2567,7 @@ function flyHomeText(a) {
 // (a._planDates); otherwise the days run back to back from arrival.
 function planDate(a, i) {
   const list = a && a._planDates;
-  if (list && list[i]) return new Date(list[i]);
+  if (list && list[i]) return parseISODate(list[i]); // local date: new Date('YYYY-MM-DD') is UTC and lands on the day before west of the UK
   return getDateForDay(a && a.dates && a.dates.start, i);
 }
 
@@ -3033,10 +3033,37 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
   for (let i = 0; i < numDays; i++) {
     if (!sequence[i]) sequence[i] = allocation[i] || 'Magic Kingdom';
   }
+  const arrivalNow = a.arrival || 'morning';
+  // No water park on arrival day or the first two full days unless the family put it there.
+  // When a family switches a day, the water park they moved is placed last and takes whatever
+  // slot is left, which is often arrival day. Swap it with a later park day they haven't fixed:
+  // EPCOT first, then Hollywood Studios, then Magic Kingdom (never onto arrival day), then
+  // Animal Kingdom (only onto arrival day if they land in the morning).
+  for (let w = 0; w < Math.min(3, numDays); w++) {
+    if (sequence[w] !== 'Water park' || pinnedDays[w] !== undefined) continue;
+    const firstMK = sequence.indexOf('Magic Kingdom');
+    const canTake = (j) => j >= 3 && pinnedDays[j] === undefined && locked[j] === undefined
+      && !(isFirstTimer && j === firstMK)
+      && !(w === 0 && sequence[j] === 'Magic Kingdom')
+      && !(w === 0 && sequence[j] === 'Animal Kingdom' && arrivalNow !== 'morning');
+    // Prefer a day before the last one: the last full day is better kept as a park day.
+    let j = -1;
+    for (const avoidLast of [true, false]) {
+      for (const park of ['EPCOT', 'Hollywood Studios', 'Magic Kingdom', 'Animal Kingdom']) {
+        j = sequence.findIndex((p, k) => p === park && canTake(k) && !(avoidLast && k === numDays - 1));
+        if (j >= 0) break;
+      }
+      if (j >= 0) break;
+    }
+    // Short trips can run out of later days. Arrival day is the worst place for a water park,
+    // so as a last resort it goes to the second full day instead.
+    if (j < 0 && w === 0 && numDays > 2 && pinnedDays[2] === undefined && locked[2] === undefined
+      && ['EPCOT', 'Hollywood Studios'].includes(sequence[2])) j = 2;
+    if (j >= 0) [sequence[w], sequence[j]] = [sequence[j], sequence[w]];
+  }
   // Animal Kingdom closes first, so it's no use on a midday or evening arrival. The scoring
   // above places one park at a time and can leave it there as the last free slot: swap it
   // with a later EPCOT day (open latest), else Hollywood Studios.
-  const arrivalNow = a.arrival || 'morning';
   if (sequence[0] === 'Animal Kingdom' && pinnedDays[0] === undefined && (arrivalNow === 'midday' || arrivalNow === 'evening')) {
     const canSwap = (j) => j > 0 && pinnedDays[j] === undefined && locked[j] === undefined && !(isFirstTimer && sequence[j] === 'Magic Kingdom' && j === sequence.indexOf('Magic Kingdom'));
     let j = sequence.findIndex((p, k) => p === 'EPCOT' && canSwap(k));
