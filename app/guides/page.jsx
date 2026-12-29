@@ -64,7 +64,7 @@ export default function GuidesPage() {
     >
       <div className="space-y-8">
         {guides.map((g) => (
-          <Link key={g.href} href={g.href} style={{ textDecoration: "none" }}>
+          <Link key={g.href} href={g.href} className="block" style={{ textDecoration: "none" }}>
             <div className="group cursor-pointer">
               <h2
                 className="text-2xl italic mb-2 leading-tight transition-colors"
