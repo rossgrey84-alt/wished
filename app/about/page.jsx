@@ -1,5 +1,25 @@
-"use client";
 import { GuideLayout } from "../GuideLayout";
+
+export const metadata = {
+  title: "About",
+  description: "Why Ross built Wished, a free Walt Disney World planner from a UK dad who first went at 14 and has taken his own family back for the last six years.",
+  alternates: { canonical: "/about" },
+  openGraph: {
+    type: "article",
+    siteName: "Wished",
+    locale: "en_GB",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "Wished" }],
+    url: "/about",
+    title: "About Wished",
+    description: "Why Ross built Wished, a free Walt Disney World planner from a UK dad who first went at 14 and has taken his own family back for the last six years.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/opengraph-image.png"],
+    title: "About Wished",
+    description: "Why Ross built Wished, a free Walt Disney World planner from a UK dad who first went at 14 and has taken his own family back for the last six years.",
+  },
+};
 
 export default function AboutPage() {
   return (
