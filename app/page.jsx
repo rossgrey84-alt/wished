@@ -495,9 +495,10 @@ export default function DisneyPlanner() {
   );
 }
 
-// The homepage example, built live by the real planner for one family: two adults, two weeks in
-// August, landing in the evening, hire car, early starts. Two taps change who's coming and which
-// rides, and the card rebuilds from the same engine the full plan uses.
+// The homepage example, built live by the real planner for one trip: two adults, two weeks in
+// August, landing in the evening, hire car, early starts. It plays through four families on its
+// own (who's coming, which rides), rebuilding from the same engine the full plan uses. Tapping an
+// option, hovering or the Pause button stops it; reduced-motion settings keep it still.
 const TRY_BASE = {
   dates: { start: '2027-08-01', end: '2027-08-15' }, days: 14, customDays: 8, experience: null,
   rhythm: 'rope', property: 'off', resort: '', offPropertyTransport: 'rental', lightning: 'smart',
@@ -521,17 +522,62 @@ const SHORT_RIDE = {
 const shortRide = (n) => SHORT_RIDE[n] || n;
 const andList = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] || '');
 
+// Four families the card plays through on its own, one every five seconds.
+const TRY_SCENES = [['kids', 'gentle'], ['toddler', 'big'], ['teens', 'big'], ['toddler', 'gentle']];
+const TRY_SCENE_MS = 5000;
+const TRY_CSS = `
+@keyframes wishedIn { from { opacity: 0; transform: scale(0.965) translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes wishedPulse { 0% { transform: scale(1); } 35% { transform: scale(1.015); } 100% { transform: scale(1); } }
+@keyframes wishedFlash { 0% { background: rgba(201,169,78,0.30); } 100% { background: rgba(201,169,78,0); } }
+@keyframes wishedBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.wished-in { animation: wishedIn 0.55s ease-out both; }
+.wished-pulse { animation: wishedPulse 0.7s ease-out both; }
+.wished-flash { animation: wishedFlash 1.8s ease-out both; border-radius: 4px; }
+.wished-bar { transform-origin: left; animation: wishedBar ${TRY_SCENE_MS}ms linear both; }
+@media (prefers-reduced-motion: reduce) { .wished-in, .wished-pulse, .wished-flash, .wished-bar { animation: none !important; } }
+`;
+
 function TryPill({ on, label, onClick }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
-      className="text-[12px] px-3 min-h-[32px] rounded-full transition-colors"
+      className="text-[12px] px-3 min-h-[32px] rounded-full transition-colors duration-500"
       style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${on ? '#9a7b2e' : '#d6cdb8'}`, background: on ? '#9a7b2e' : 'transparent', color: on ? '#fbf8f1' : '#57534e' }}>
       {label}
     </button>
   );
 }
 
-function TryPlanCard({ who, rides, onWho, onRides, onBuild }) {
+function TryPlanCard({ who, rides, onAuto, onWho, onRides, onBuild }) {
+  const [playing, setPlaying] = useState(true);
+  const [hovering, setHovering] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [scene, setScene] = useState(0);
+  const prevRows = useRef(null);
+
+  useEffect(() => {
+    try {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      setReduced(mq.matches);
+      const on = (e) => setReduced(e.matches);
+      mq.addEventListener ? mq.addEventListener('change', on) : mq.addListener(on);
+      return () => { mq.removeEventListener ? mq.removeEventListener('change', on) : mq.removeListener(on); };
+    } catch { return undefined; }
+  }, []);
+
+  const running = playing && !hovering && !reduced;
+  useEffect(() => {
+    if (!running) return undefined;
+    const t = setTimeout(() => {
+      const n = (scene + 1) % TRY_SCENES.length;
+      setScene(n);
+      onAuto(TRY_SCENES[n][0], TRY_SCENES[n][1]);
+    }, TRY_SCENE_MS);
+    return () => clearTimeout(t);
+  }, [running, scene]);
+
+  const pickWho = (v) => { setPlaying(false); onWho(v); };
+  const pickRides = (v) => { setPlaying(false); onRides(v); };
+
   const view = React.useMemo(() => {
     const intensity = tryIntensity(who, rides);
     const a = { ...TRY_BASE, party: TRY_PARTY[who], intensity };
@@ -548,6 +594,7 @@ function TryPlanCard({ who, rides, onWho, onRides, onBuild }) {
     if (who === 'toddler' && limited.length) why.push(`With a toddler, use Rider Switch on ${shortRide(limited[0])}: one of you rides while the other waits, then you swap without queuing again.`);
     else if (who === 'teens' && rides === 'big') why.push(`${andList(rope.map(shortRide))} first, before the queues build.`);
     return {
+      key: `${who}-${rides}`,
       dayNo: i + 1,
       date: day && day.date ? day.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '',
       rows: [
@@ -562,27 +609,44 @@ function TryPlanCard({ who, rides, onWho, onRides, onBuild }) {
     };
   }, [who, rides]);
 
+  // which lines changed since the last family, so they can light up
+  const changed = view.rows.map((r, k) => !!prevRows.current && (prevRows.current[k][1] !== r[1] || prevRows.current[k][2] !== r[2]));
+  useEffect(() => { prevRows.current = view.rows; }, [view]);
+
   return (
-    <div className="rounded-lg max-w-sm mb-3 overflow-hidden" style={{ border: '1px solid #e7ddc8', background: 'linear-gradient(180deg,#fdfaf3 0%,#f6efe0 100%)', boxShadow: '0 14px 36px -16px rgba(28,25,23,0.32)' }}>
-      <div className="px-5 pt-4 pb-4" style={{ borderLeft: '4px solid #c9a94e' }}>
-        <div className="text-[10px] tracking-[0.18em] uppercase mb-2.5" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>Try it: who's coming?</div>
+    <div className="rounded-lg max-w-sm mb-3 overflow-hidden" style={{ border: '1px solid #e7ddc8', background: 'linear-gradient(180deg,#fdfaf3 0%,#f6efe0 100%)', boxShadow: '0 14px 36px -16px rgba(28,25,23,0.32)' }}
+      onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)}
+      onFocus={() => setHovering(true)} onBlur={() => setHovering(false)}>
+      <style>{TRY_CSS}</style>
+      <div key={view.key} className="wished-pulse px-5 pt-4 pb-4" style={{ borderLeft: '4px solid #c9a94e' }}>
+        <div className="flex items-baseline justify-between gap-3 mb-2.5">
+          <div className="text-[10px] tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>Watch it change for each family</div>
+          {!reduced && (
+            <button type="button" onClick={() => setPlaying(p => !p)} className="text-[10px] tracking-[0.14em] uppercase text-stone-500 min-h-[28px]" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }} aria-label={playing ? 'Pause the example' : 'Play the example'}>
+              {playing ? 'Pause' : 'Play'}
+            </button>
+          )}
+        </div>
         <div className="flex flex-wrap gap-1.5 mb-2" role="group" aria-label="Who's coming">
-          <TryPill on={who === 'toddler'} label="A toddler" onClick={() => onWho('toddler')} />
-          <TryPill on={who === 'kids'} label="Primary-age kids" onClick={() => onWho('kids')} />
-          <TryPill on={who === 'teens'} label="Teenagers" onClick={() => onWho('teens')} />
+          <TryPill on={who === 'toddler'} label="A toddler" onClick={() => pickWho('toddler')} />
+          <TryPill on={who === 'kids'} label="Primary-age kids" onClick={() => pickWho('kids')} />
+          <TryPill on={who === 'teens'} label="Teenagers" onClick={() => pickWho('teens')} />
         </div>
-        <div className="flex flex-wrap gap-1.5 mb-4" role="group" aria-label="Which rides">
-          <TryPill on={rides === 'gentle'} label="Family rides" onClick={() => onRides('gentle')} />
-          <TryPill on={rides === 'big'} label="The big ones" onClick={() => onRides('big')} />
+        <div className="flex flex-wrap gap-1.5 mb-3" role="group" aria-label="Which rides">
+          <TryPill on={rides === 'gentle'} label="Family rides" onClick={() => pickRides('gentle')} />
+          <TryPill on={rides === 'big'} label="The big ones" onClick={() => pickRides('big')} />
         </div>
-        <div className="pt-3" style={{ borderTop: '1px solid #ece3cf' }} aria-live="polite">
+        <div className="h-[2px] mb-3 rounded-full overflow-hidden" style={{ background: '#ece3cf' }} aria-hidden="true">
+          {running && <div key={`bar-${scene}`} className="wished-bar h-full" style={{ background: '#c9a94e' }} />}
+        </div>
+        <div className="wished-in" aria-live={running ? 'off' : 'polite'}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[17px] text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>Day {view.dayNo} · Magic Kingdom</span>
             <span className="text-[10px] tracking-[0.12em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{view.date}</span>
           </div>
           <div className="text-[12px] text-stone-500 mb-2.5" style={{ fontFamily: 'Georgia, serif' }}>{view.whoLine}, two weeks in August</div>
-          {view.rows.map(([t, main, sub]) => (
-            <div key={t} className="flex gap-3 py-1.5">
+          {view.rows.map(([t, main, sub], k) => (
+            <div key={t} className={`flex gap-3 py-1.5 px-1 -mx-1 ${changed[k] ? 'wished-flash' : ''}`}>
               <span className="w-[50px] shrink-0 pt-[4px] text-[9px] tracking-[0.12em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{t}</span>
               <div className="min-w-0">
                 <div className="text-[13.5px] text-stone-900 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>{main}</div>
@@ -607,10 +671,10 @@ function TryPlanCard({ who, rides, onWho, onRides, onBuild }) {
             })}
             <span className="text-[10.5px] text-stone-500 italic" style={{ fontFamily: 'Georgia, serif' }}>and {view.more} more days</span>
           </div>
-          <button type="button" onClick={onBuild} className="mt-4 min-h-[36px] text-[11px] tracking-[0.16em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>
-            Build yours with these answers →
-          </button>
         </div>
+        <button type="button" onClick={onBuild} className="mt-4 min-h-[36px] text-[11px] tracking-[0.16em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>
+          Build your own plan →
+        </button>
       </div>
     </div>
   );
@@ -655,10 +719,14 @@ function Intro({ onStart, onStartWith = null }) {
 
         <div className="mb-8">{CTA}</div>
 
-        <TryPlanCard who={tryWho} rides={tryRides} onWho={(v) => { setTryWho(v); setTouched(true); track('hero_try_changed', { who: v, rides: tryRides }); }} onRides={(v) => { setTryRides(v); setTouched(true); track('hero_try_changed', { who: tryWho, rides: v }); }} onBuild={startWithPicks} />
+        <TryPlanCard who={tryWho} rides={tryRides}
+          onAuto={(w, r) => { setTryWho(w); setTryRides(r); }}
+          onWho={(v) => { setTryWho(v); setTouched(true); track('hero_try_changed', { who: v, rides: tryRides }); }}
+          onRides={(v) => { setTryRides(v); setTouched(true); track('hero_try_changed', { who: tryWho, rides: v }); }}
+          onBuild={touched ? startWithPicks : () => { track('hero_card_build_clicked'); onStart(); }} />
         <p className="text-xs md:text-[13px] text-stone-500 max-w-sm mb-5 flex items-start gap-2 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>
           <span style={{ color: '#9a7b2e' }}>✦</span>
-          <span>Tap the options to see the plan change. Yours is built from all your answers: your dates, your hotel, when you land and how you like to do things.</span>
+          <span>Watch the plan change with each family. Yours is built from all your answers: your dates, your hotel, when you land and how you like to do things.</span>
         </p>
       </div>
 
