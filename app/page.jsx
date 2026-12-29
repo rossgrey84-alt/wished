@@ -322,14 +322,16 @@ export default function DisneyPlanner() {
   // so default to one less than the calendar span — they can add it back. Only fills when
   // they haven't set it themselves.
   useEffect(() => {
-    if (step !== 3 || answers.days !== null) return;
+    if (step !== 3) return;
     const { start, end } = answers.dates || {};
     if (!start || !end) return;
-    const ms = new Date(end) - new Date(start);
-    if (Number.isNaN(ms)) return;
-    const span = Math.round(ms / 86400000) + 1;           // inclusive calendar days
-    const parkDays = Math.max(2, Math.min(21, span - 1)); // last day left for travelling home
-    setAnswers(prev => ({ ...prev, days: parkDays }));
+    const span = tripSpan(answers);                       // inclusive calendar days
+    if (answers.days === null) {
+      const parkDays = Math.max(2, Math.min(21, span - 1)); // last day left for travelling home
+      setAnswers(prev => ({ ...prev, days: parkDays }));
+    } else if (answers.days > span) {
+      setAnswers(prev => ({ ...prev, days: span }));      // dates changed: never run past departure
+    }
   }, [step]);
 
   const update = (key, value) => setAnswers({ ...answers, [key]: value });
@@ -449,7 +451,7 @@ export default function DisneyPlanner() {
           {step === 0 && <Intro onStart={next} />}
           {step === 1 && <DatesStep dates={answers.dates} arrival={answers.arrival} onRange={setDateRange} onArrival={v => update('arrival', v)} />}
           {step === 2 && <PartyStep party={answers.party} onChange={(k,v) => updateNested('party', k, v)} />}
-          {step === 3 && <DaysStep value={answers.days} onChange={v => update('days', v)} />}
+          {step === 3 && <DaysStep value={answers.days} max={tripSpan(answers)} onChange={v => update('days', v)} />}
           {step === 4 && <IntensityStep value={answers.intensity} onChange={v => update('intensity', v)} />}
           {step === 5 && <RhythmStep value={answers.rhythm} onChange={v => update('rhythm', v)} />}
           {step === 6 && <PropertyStep property={answers.property} resort={answers.resort} transport={answers.offPropertyTransport} onProperty={v => update('property', v)} onResort={v => update('resort', v)} onTransport={v => update('offPropertyTransport', v)} />}
@@ -854,7 +856,7 @@ function Counter({ label, sub, value, onChange }) {
   );
 }
 
-function DaysStep({ value, onChange }) {
+function DaysStep({ value, onChange, max = 21 }) {
   const days = typeof value === 'number' ? value : 5;
   return (
     <div>
@@ -864,7 +866,7 @@ function DaysStep({ value, onChange }) {
         <div className="flex items-center gap-5">
           <button onClick={() => onChange(Math.max(2, days - 1))} className="w-12 h-12 flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">−</button>
           <div className="text-4xl text-stone-900 min-w-[3.5rem] text-center" style={{ fontFamily: 'Georgia, serif' }}>{days}</div>
-          <button onClick={() => onChange(Math.min(21, days + 1))} className="w-12 h-12 flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">+</button>
+          <button onClick={() => onChange(Math.min(max, days + 1))} className="w-12 h-12 flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">+</button>
         </div>
         <p className="text-sm text-stone-500 mt-5 leading-relaxed max-w-md">
           We've set this from your dates and left the last day free for travelling home. Add it back if you'll have park tickets then too.
@@ -1207,6 +1209,25 @@ function PrintableOnePagePlan({ answers, days }) {
             </div>
           );
         })}
+        {(() => {
+          const fh = flyHomeDay(answers, days);
+          if (!fh) return null;
+          const t = flyHomeText(answers);
+          return (
+            <div style={{ border: '1px solid #e2dccd', borderTop: '4px solid #a8a29e', borderRadius: '3px', padding: '9px 10px', background: '#fff', minHeight: '165px', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontSize: '13px', fontWeight: 'bold' }}>Day {fh.dayNumber}</span>
+                <span style={{ fontSize: '8.5px', color: '#78716c', fontFamily: 'Helvetica, Arial, sans-serif' }}>{fmtDay(fh.date)}</span>
+              </div>
+              <div style={{ fontSize: '13px', color: '#57534e', fontWeight: 'bold', margin: '5px 0 6px', lineHeight: 1.1 }}>Flying home</div>
+              <div style={{ fontSize: '10.5px', lineHeight: 1.55, color: '#44403c', fontFamily: 'Helvetica, Arial, sans-serif', flex: 1 }}>
+                <div style={{ marginBottom: '2px' }}><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>AM</span> {t.am}</div>
+                <div style={{ marginBottom: '2px' }}><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>MID</span> {t.mid}</div>
+                <div><span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>EVE</span> {t.eve}</div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       <div style={{ display: 'flex', gap: '20px', borderTop: '1px solid #d6d3d1', paddingTop: '10px' }}>
@@ -1651,6 +1672,24 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
               </div>
             );
           })}
+          {(() => {
+            const fh = flyHomeDay(answers, days);
+            if (!fh) return null;
+            const t = flyHomeText(answers);
+            return (
+              <div className="plan-day border border-stone-200 bg-stone-50/40 p-4 md:p-5">
+                <div className="flex items-center gap-2.5 flex-wrap mb-1">
+                  <span className="text-xs tracking-[0.2em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+                    Day {fh.dayNumber} · {fh.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                  </span>
+                </div>
+                <div className="text-xl md:text-2xl text-stone-900 italic leading-tight mb-2.5" style={{ fontFamily: 'Georgia, serif' }}>
+                  Flying home
+                </div>
+                <p className="text-sm text-stone-600 leading-relaxed max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>{t.body}</p>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[10px] tracking-wide uppercase text-stone-400" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
@@ -1866,8 +1905,9 @@ function generateStubDays(a, pinnedDays = {}) {
     // Arrival day = day 0. No Lightning Lane Multi Pass recommendation on arrival day —
     // a partial day (especially an evening-only visit) doesn't justify the cost.
     const isArrivalDay = i === 0;
+    const isFlightHomeDay = isDepartureDay(a, i, sequence.length);
     let llmp = null;
-    if (isParkDay && !isArrivalDay) {
+    if (isParkDay && !isArrivalDay && !isFlightHomeDay) {
       if (a.lightning === 'always') llmp = true;
       else if (a.lightning === 'none') llmp = false;
       else llmp = shouldBuyLL({ park, crowd: crowd || 5 }, a);
@@ -1898,6 +1938,51 @@ function parseISODate(s) {
   const [y, m, d] = s.split('-').map(Number);
   if (!y || !m || !d) return null;
   return new Date(y, m - 1, d);
+}
+
+// Trip length in calendar days, arrival to departure inclusive (2-21). 21 when dates are missing.
+function tripSpan(a) {
+  const s = parseISODate(a && a.dates && a.dates.start);
+  const e = parseISODate(a && a.dates && a.dates.end);
+  if (!s || !e) return 21;
+  return Math.max(2, Math.min(21, Math.round((e - s) / 86400000) + 1));
+}
+
+// Is this plan day the day they fly home? Only when its date IS the departure date. With park
+// days set to the number of nights (the default), the last plan day is a full day and the flight
+// home is the day after, shown separately by flyHomeDay().
+function isDepartureDay(a, dayIndex, totalDays) {
+  if (totalDays <= 1 || dayIndex !== totalDays - 1) return false;
+  const start = a && a.dates && a.dates.start;
+  const end = a && a.dates && a.dates.end;
+  if (!start || !end) return true; // no dates: keep the old assumption
+  const d = getDateForDay(start, dayIndex);
+  return !!d && dateKey(d) >= end;
+}
+
+// The departure day when it falls after the last plan day, as { date, dayNumber }, else null.
+function flyHomeDay(a, days) {
+  const start = parseISODate(a && a.dates && a.dates.start);
+  const end = parseISODate(a && a.dates && a.dates.end);
+  if (!start || !end || !days || !days.length) return null;
+  const last = days[days.length - 1].date;
+  if (!last || dateKey(end) <= dateKey(last)) return null;
+  return { date: end, dayNumber: Math.round((end - start) / 86400000) + 1 };
+}
+
+// What to say on the flying-home day, by where they're staying.
+function flyHomeText(a) {
+  const flights = "Most flights to the UK leave Orlando in the evening, so aim to be at the airport three hours before yours.";
+  if (a.property === 'on') {
+    return { am: 'Check out', mid: 'Pool or Disney Springs', eve: 'Airport',
+      body: `Check out by 11am. Your resort will hold your bags, so keep the day light: the pool, Disney Springs or a last wander round the resort. ${flights}` };
+  }
+  if (a.offPropertyTransport === 'rental') {
+    return { am: 'Check out', mid: 'Disney Springs or the pool', eve: 'Return the car',
+      body: `Check out, then keep the day light: the pool, Disney Springs (parking there is free) or a last look around. Leave time to refuel and return the hire car. ${flights}` };
+  }
+  return { am: 'Check out', mid: 'Disney Springs or the pool', eve: 'Airport',
+    body: `Check out, then keep the day light: the pool, Disney Springs or a last look around. ${flights}` };
 }
 
 function getDateForDay(startStr, dayIndex) {
@@ -2348,6 +2433,16 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
   for (let i = 0; i < numDays; i++) {
     if (!sequence[i]) sequence[i] = allocation[i] || 'Magic Kingdom';
   }
+  // Animal Kingdom closes first, so it's no use on a midday or evening arrival. The scoring
+  // above places one park at a time and can leave it there as the last free slot: swap it
+  // with a later EPCOT day (open latest), else Hollywood Studios.
+  const arrivalNow = a.arrival || 'morning';
+  if (sequence[0] === 'Animal Kingdom' && pinnedDays[0] === undefined && (arrivalNow === 'midday' || arrivalNow === 'evening')) {
+    const canSwap = (j) => j > 0 && pinnedDays[j] === undefined && locked[j] === undefined && !(isFirstTimer && sequence[j] === 'Magic Kingdom' && j === sequence.indexOf('Magic Kingdom'));
+    let j = sequence.findIndex((p, k) => p === 'EPCOT' && canSwap(k));
+    if (j < 0) j = sequence.findIndex((p, k) => p === 'Hollywood Studios' && canSwap(k));
+    if (j > 0) [sequence[0], sequence[j]] = [sequence[j], sequence[0]];
+  }
   // Break up consecutive same-park days — but ONLY swap real park days, and never
   // move a Water park / Rest day / Travel day, or swap anything into the first two full days.
   const SPECIAL = new Set(['Water park', 'Rest day', 'Travel day']);
@@ -2355,13 +2450,29 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
     if (pinnedDays[i] !== undefined || pinnedDays[i - 1] !== undefined) continue;
     if (SPECIAL.has(sequence[i])) continue; // never relocate a special day
     if (sequence[i] === sequence[i - 1]) {
+      let swapped = false;
       for (let j = i + 1; j < sequence.length; j++) {
         if (pinnedDays[j] !== undefined) continue;
         if (SPECIAL.has(sequence[j])) continue; // don't pull a special day forward
         if (j <= 1) continue; // never swap into day 1 or 2
         if (sequence[j] !== sequence[i] && (j === sequence.length - 1 || sequence[j + 1] !== sequence[i])) {
           [sequence[i], sequence[j]] = [sequence[j], sequence[i]];
+          swapped = true;
           break;
+        }
+      }
+      // Nothing later to swap with (the repeat is at the end of the trip): look earlier instead,
+      // keeping the first-timer Magic Kingdom day where it is.
+      if (!swapped) {
+        const mkAnchor = isFirstTimer ? sequence.indexOf('Magic Kingdom') : -1;
+        for (let j = i - 2; j >= 2; j--) {
+          if (pinnedDays[j] !== undefined || locked[j] !== undefined) continue;
+          if (SPECIAL.has(sequence[j]) || j === mkAnchor) continue;
+          if (sequence[j] !== sequence[i] && sequence[j - 1] !== sequence[i] && sequence[j + 1] !== sequence[i]
+              && (i === sequence.length - 1 || sequence[i + 1] !== sequence[j])) {
+            [sequence[i], sequence[j]] = [sequence[j], sequence[i]];
+            break;
+          }
         }
       }
     }
@@ -2381,7 +2492,7 @@ function eventPenalty(park, date) {
 function softPenalty(park, dayIdx, numDays, a, hasYoungKids) {
   let penalty = 0;
   const isArrival = dayIdx === 0;
-  const isDeparture = dayIdx === numDays - 1 && numDays > 1;
+  const isDeparture = isDepartureDay(a, dayIdx, numDays);
   if (park === 'Travel day') {
     if (!isArrival) penalty += 100;
     return penalty;
@@ -2425,7 +2536,7 @@ function ruleBasedSequence(allocation, a, hasYoungKids) {
       if (swapIdx > 0) [sequence[0], sequence[swapIdx]] = [sequence[swapIdx], sequence[0]];
     }
   }
-  if (sequence.length > 2) {
+  if (sequence.length > 2 && isDepartureDay(a, sequence.length - 1, sequence.length)) {
     const last = sequence.length - 1;
     if (sequence[last] === 'Hollywood Studios' || sequence[last] === 'Magic Kingdom') {
       const swapIdx = sequence.findIndex((p, i) => i < last && (p === 'Animal Kingdom' || p === 'EPCOT'));
@@ -2454,7 +2565,7 @@ function ruleBasedSequence(allocation, a, hasYoungKids) {
 
 function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, sequence = []) {
   const isArrival = dayIndex === 0;
-  const isDeparture = dayIndex === totalDays - 1 && totalDays > 1;
+  const isDeparture = isDepartureDay(a, dayIndex, totalDays);
   const hasYoungKids = a.party.kids > 0 || a.party.under3 > 0;
   const allCoasters = a.intensity === 'all';
   const splitIntensity = a.intensity === 'split';
@@ -2907,7 +3018,7 @@ function daySlots(day, a, idx, total) {
   const onProperty = a.property === 'on';
   const rhythm = resolveRhythm(a);
   const isArrival = idx === 0;
-  const isDeparture = idx === total - 1 && total > 1;
+  const isDeparture = isDepartureDay(a, idx, total);
   const evePark = (day.rationale && day.rationale.eveningPark) || null;
   const ll = day.llmp === true;
 
@@ -2934,6 +3045,10 @@ function daySlots(day, a, idx, total) {
     am = { label: 'Arrive & check in', kind: 'travel' };
     mid = { label: onProperty ? 'Settle / pool' : 'Settle in', kind: 'free' };
     eve = { label: p, kind: p };
+  } else if (isDeparture) {
+    am = { label: p, kind: p };
+    mid = { label: 'Out by mid-afternoon', kind: 'free' };
+    eve = { label: 'Fly home', kind: 'travel' };
   } else if (rhythm === 'split' && evePark && !isDeparture) {
     am = { label: p, kind: p };
     mid = { label: onProperty ? 'Resort break' : 'Lunch & slow hours', kind: 'rest' };
@@ -3151,7 +3266,7 @@ function generateStrategy(a, days) {
   }
 
   // 5. Toughest day (never the arrival or departure day, and no early-start advice for late starters)
-  const gateDays = parkDays.filter(d => { const i = days.indexOf(d); return i > 0 && i < days.length - 1; });
+  const gateDays = parkDays.filter(d => { const i = days.indexOf(d); return i > 0 && !isDepartureDay(a, i, days.length); });
   const gatePeak = gateDays.length ? gateDays.reduce((m, d) => (d.crowd || 0) > (m.crowd || 0) ? d : m, gateDays[0]) : null;
   if (resolveRhythm(a) !== 'late' && gatePeak && (gatePeak.crowd || 0) >= 7 && gatePeak !== firstPark && wd(gatePeak)) {
     const peakDay = gatePeak;
@@ -3187,7 +3302,7 @@ function generateSummary(a, days) {
   else if (splitIntensity) structure = `The plan assumes Rider Swap will be a regular feature on the thrill-heavy days.`;
   else structure = `Each park is matched to its quietest day in your window.`;
   let brace = '';
-  const isGateDay = (d) => { const i = days.indexOf(d); return i > 0 && i < days.length - 1 && !['Rest day', 'Water park', 'Travel day'].includes(d.park); };
+  const isGateDay = (d) => { const i = days.indexOf(d); return i > 0 && !isDepartureDay(a, i, days.length) && !['Rest day', 'Water park', 'Travel day'].includes(d.park); };
   if (peakDay && peakDay.crowd >= 8 && isGateDay(peakDay) && resolveRhythm(a) !== 'late') {
     const peakDate = peakDay.date ? peakDay.date.toLocaleDateString('en-GB', { weekday: 'long' }) : null;
     brace = `Your toughest day is ${peakDate ? peakDate + ' at ' : ''}${peakDay.park} — be at the gate before opening.`;
@@ -3271,7 +3386,7 @@ function generateDayPriority(d, dayIndex, totalDays, a) {
   const park = d.park;
   const crowd = d.crowd;
   const isArrival = dayIndex === 0;
-  const isDeparture = dayIndex === totalDays - 1 && totalDays > 1;
+  const isDeparture = isDepartureDay(a, dayIndex, totalDays);
   const hasYoungKids = a.party.kids > 0 || a.party.under3 > 0;
   const hasTeens = a.party.teens > 0;
   const rhythmNow = resolveRhythm(a);
