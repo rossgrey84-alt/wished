@@ -33,6 +33,7 @@ function SiteFooter() {
     { href: "/guides", label: "Guides" },
     { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" },
+    { href: "/privacy", label: "Privacy" },
   ];
   return (
     <footer className="no-print print:hidden w-full" style={{ background: "#ebe5d8" }}>
