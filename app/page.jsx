@@ -1922,7 +1922,7 @@ function generateStubDays(a, pinnedDays = {}) {
       date,
       crowd,
       llmp,
-      rationale: generateRationale(park, i, sequence.length, a, date, isRepeatVisit, sequence),
+      rationale: generateRationale(park, i, sequence.length, a, date, isRepeatVisit, sequence, count),
       flag,
     };
   });
@@ -2179,13 +2179,20 @@ function allocateParks(a) {
   } else {
     parkSequence = [...priority];
     const remaining = parkDayCount - 4;
+    const cap = Math.ceil(parkDayCount / 4); // e.g. 12 park days: three of each, not four Magic Kingdoms
     const repeatOrder = hasYoungKids
       ? ['Magic Kingdom', 'EPCOT', 'Magic Kingdom', 'Hollywood Studios', 'Animal Kingdom', 'EPCOT']
       : allCoasters
         ? ['Hollywood Studios', 'Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Magic Kingdom', 'Animal Kingdom']
         : ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Magic Kingdom', 'Animal Kingdom', 'EPCOT'];
-    for (let i = 0; i < remaining; i++) {
-      parkSequence.push(repeatOrder[i % repeatOrder.length]);
+    const visits = {};
+    parkSequence.forEach(pk => { visits[pk] = (visits[pk] || 0) + 1; });
+    for (let i = 0, added = 0; added < remaining && i < remaining * repeatOrder.length; i++) {
+      const pk = repeatOrder[i % repeatOrder.length];
+      if ((visits[pk] || 0) >= cap) continue;
+      visits[pk] = (visits[pk] || 0) + 1;
+      parkSequence.push(pk);
+      added++;
     }
   }
   const allocation = [];
@@ -2563,7 +2570,7 @@ function ruleBasedSequence(allocation, a, hasYoungKids) {
   return sequence;
 }
 
-function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, sequence = []) {
+function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, sequence = [], visitNumber = isRepeatVisit ? 2 : 1) {
   const isArrival = dayIndex === 0;
   const isDeparture = isDepartureDay(a, dayIndex, totalDays);
   const hasYoungKids = a.party.kids > 0 || a.party.under3 > 0;
@@ -2642,16 +2649,19 @@ function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, se
     splitEveningPark = eveningCandidates.find(c => c !== park) || null;
   }
 
-  const headline = buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungKids, allCoasters, calmOnly, splitIntensity, isRepeatVisit, isDay1ShortVisit, arrival });
-  const morning = buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport: a.offPropertyTransport, isRepeatVisit, showHeights: hasChildren(a), under3: (a.party.under3 || 0) > 0 });
-  const afternoon = buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, thrill });
+  const headline = buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungKids, allCoasters, calmOnly, splitIntensity, isRepeatVisit, isDay1ShortVisit, arrival, visitNumber });
+  const morning = buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport: a.offPropertyTransport, isRepeatVisit, visitNumber, showHeights: hasChildren(a), under3: (a.party.under3 || 0) > 0 });
+  const afternoon = buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, visitNumber, thrill });
   const partyNight = park === 'Magic Kingdom' ? partyKind(date) : null; // 'halloween' | 'christmas' | null
-  const evening = buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper: effectiveHopper(a), resort, partyNight, thrill });
+  const evening = buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper: effectiveHopper(a), resort, partyNight, thrill, visitNumber });
 
   return { headline, morning, afternoon, evening, eveningPark: splitEveningPark };
 }
 
-function buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungKids, allCoasters, calmOnly, splitIntensity, isRepeatVisit, isDay1ShortVisit, arrival }) {
+const VISIT_ORDINAL = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
+const visitOrdinal = (n) => VISIT_ORDINAL[n - 1] || `Visit ${n}:`;
+
+function buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungKids, allCoasters, calmOnly, splitIntensity, isRepeatVisit, isDay1ShortVisit, arrival, visitNumber = 1 }) {
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return `Arrival day. You're getting in late afternoon — ${park} is the right shout for a relaxed evening visit.`;
     return `Arrival day. You're getting in midday — half-day at ${park}, taking it easy.`;
@@ -2669,6 +2679,13 @@ function buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungK
     crowd >= 8 ? `${dayName} won't be quiet, but it's the best slot for ${park} given the rest of your week. ` : ''
   ) : '';
 
+  if (isRepeatVisit && visitNumber >= 4) return crowdLead + `${visitOrdinal(visitNumber)} ${park} day. You know the park well by now, so this one is yours to shape.`;
+  if (isRepeatVisit && visitNumber === 3) {
+    if (park === 'Magic Kingdom') return crowdLead + "Third Magic Kingdom day. No list to get through now: this one is for favourites and the things you spotted on the way past.";
+    if (park === 'EPCOT') return crowdLead + "Third EPCOT day. Treat it as a slow one: food, the pavilion films, and the lagoon in the evening.";
+    if (park === 'Hollywood Studios') return crowdLead + "Third Hollywood Studios day. This is your re-ride day: you know which ones were worth it.";
+    return crowdLead + `Third ${park} day. Go slowly and see the parts you've walked past.`;
+  }
   if (isRepeatVisit) {
     if (park === 'Magic Kingdom') return crowdLead + "Second Magic Kingdom day — and there's still plenty to do. We've routed this one differently to the first.";
     if (park === 'EPCOT') return crowdLead + "Second EPCOT day. The first wasn't enough — this one's for everything you didn't get to.";
@@ -2690,7 +2707,7 @@ function buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungK
   return crowdLead;
 }
 
-function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport, isRepeatVisit, showHeights = false, under3 = false }) {
+function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport, isRepeatVisit, visitNumber = 1, showHeights = false, under3 = false }) {
   const h = (name) => withHeight(name, showHeights);
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return "Travel and check in. Get to the resort, drop bags, eat early.";
@@ -2703,15 +2720,23 @@ function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProp
     const llLine = useLLToday && llTargets.length
       ? ` Save Multi Pass for ${llTargets.slice(0, 2).map(h).join(' and ')}.${single ? ` ${h(single)} needs a Single Pass if it's a must-do.` : ''}${riderSwitchLine([...llTargets.slice(0, 2), single].filter(Boolean), thrill, under3)}`
       : '';
+    if (visitNumber >= 4) return `${visitOrdinal(visitNumber)} visit to ${park}, so no plan needed: favourites first, then wherever the day takes you.${llLine}`;
+    if (visitNumber === 3) {
+      if (park === 'Magic Kingdom') return `Start in the land you liked most and work outwards from there.${llLine}`;
+      if (park === 'EPCOT') return `Start with the ride you'd most like another go on, then take the pavilions slowly.${llLine}`;
+      if (park === 'Hollywood Studios') return `Start with your favourite from the last two visits, then fill the gaps.${llLine}`;
+      return `A slow morning: the safari again, and anything you walked past last time.${llLine}`;
+    }
     if (park === 'Magic Kingdom') return `You've had your first Magic Kingdom day, so ease into this one: re-ride your favourites and pick up anything that got away last time.${llLine}`;
     if (park === 'EPCOT') return `You've had a first go at EPCOT, so this morning is for the rides and pavilions you skipped, and the festival booths before they get busy.${llLine}`;
     if (park === 'Hollywood Studios') return `You've seen the park once, so go back for anything that got away last time, then re-ride your favourites.${llLine}`;
     return `Second time here — you know the layout now, so head for whatever you ran out of time for. A calmer start than the first visit.${llLine}`;
   }
   const ropeDropTargets = getRopeDropTargets(park, thrill);
-  const llTargets = getLLTargets(park, thrill);
+  const allLLTargets = getLLTargets(park, thrill);
+  const llTargets = allLLTargets.filter(t => !ropeDropTargets.includes(t)); // rope-drop mornings: don't pay for a ride you'll walk onto
   const singlePick = getSinglePassPick(park, thrill);
-  if (lateStart) return `Late start today — arrive around 11am. Skip rope drop and use Multi Pass for ${llTargets.slice(0,2).map(h).join(' and ') || 'the headliners'}.${riderSwitchLine(llTargets.slice(0, 2), thrill, under3)}`;
+  if (lateStart) return `Late start today — arrive around 11am. Skip rope drop and use Multi Pass for ${allLLTargets.slice(0,2).map(h).join(' and ') || 'the headliners'}.${riderSwitchLine(allLLTargets.slice(0, 2), thrill, under3)}`;
   let transportLine = '';
   if (resort && onProperty) {
     const transport = getResortTransport(resort, park);
@@ -2740,7 +2765,7 @@ function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProp
   return prose;
 }
 
-function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, thrill }) {
+function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, visitNumber = 1, thrill }) {
   const gentle = thrill === 'family' || thrill === 'calm';
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return "Resort check-in. Maybe pool for an hour if there's time.";
@@ -2752,6 +2777,13 @@ function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useL
       ? `Back to the resort from about 1pm — pool, lunch, a proper break through the hottest hours. You'll head out again this evening, but to ${splitEveningPark} rather than back here.`
       : "Pool break from 1 to 4pm. Park is at its hottest and busiest now.";
   }
+  if (isRepeatVisit && visitNumber >= 4) return "Keep the afternoon loose: re-rides, a long lunch, or an early finish.";
+  if (isRepeatVisit && visitNumber === 3) {
+    if (park === 'Magic Kingdom') return "A slower afternoon: a show, a long lunch, and the shops on Main Street before the evening crowds.";
+    if (park === 'EPCOT') return "Pick a World Showcase country you haven't eaten in yet and have a long lunch there.";
+    if (park === 'Hollywood Studios') return "Take it slower this afternoon: Galaxy's Edge for food and a wander, then Toy Story Land as the day cools.";
+    if (park === 'Animal Kingdom') return "Animal Kingdom is the easiest park to leave early. Head back for the pool, or stay for the trails you haven't done.";
+  }
   if (isRepeatVisit) {
     if (park === 'Magic Kingdom') return "Afternoon is for the corners you skipped: the People Mover, Pirates and Jungle Cruise, and a slower wander through the lands you rushed first time.";
     if (park === 'EPCOT') return "Work the World Showcase pavilions you didn't reach last time — and on this visit, actually sit down to eat in one.";
@@ -2761,14 +2793,14 @@ function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useL
   if (park === 'Magic Kingdom') return useLLToday ? "Use the rest of your Multi Pass slots mid-afternoon. If you're booking a sit-down lunch, 11am beats the midday rush." : "Hit the lower-demand rides: Haunted Mansion, Pirates, the People Mover. If you're booking a sit-down lunch, 11am beats the midday rush.";
   if (park === 'EPCOT') return "Afternoon is World Showcase time. Walk it counter-clockwise from Mexico.";
   if (park === 'Hollywood Studios') {
-    if (gentle) return useLLToday ? "Galaxy's Edge in the afternoon. Use remaining Multi Pass slots on Mickey & Minnie's Runaway Railway or Toy Story Mania." : "Galaxy's Edge in the afternoon. It's as much a place to walk round as a set of rides, so it suits the hottest hours.";
+    if (gentle) return useLLToday ? "Galaxy's Edge in the afternoon. Use remaining Multi Pass slots on Toy Story Mania or Alien Swirling Saucers." : "Galaxy's Edge in the afternoon. It's as much a place to walk round as a set of rides, so it suits the hottest hours.";
     return useLLToday ? "Galaxy's Edge in the afternoon. Use remaining Multi Pass slots on Tower of Terror or Rock 'n' Roller Coaster." : "Galaxy's Edge in the afternoon. Tower of Terror queues actually drop after lunch.";
   }
   if (park === 'Animal Kingdom') return "Animal trails in the afternoon — Maharajah Jungle Trek and Gorilla Falls.";
   return "";
 }
 
-function buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper, resort, partyNight, thrill }) {
+function buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper, resort, partyNight, thrill, visitNumber = 1 }) {
   const gentle = thrill === 'family' || thrill === 'calm';
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return `Evening at ${park}. Pick one or two headliners on standby — or a single Lightning Lane Single Pass if there's one ride you can't miss. Not worth Multi Pass for a few hours.`;
@@ -2792,7 +2824,7 @@ function buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEven
     }[splitEveningPark] || "A fresh park for the evening.";
     return `Hop to ${splitEveningPark} from around 5pm. ${reason} Evening queues fall fast in the last two hours, so this is prime ride time — the Park Hopper add-on on your tickets lets you hop over once you've tapped into your first park.`;
   }
-  if (isRepeatVisit && hopper === 'yes') {
+  if (isRepeatVisit && hopper === 'yes' && visitNumber !== 3) {
     const hopTarget = pickEveningHopTarget(park, resort);
     if (hopTarget) return `Park hopper move: from 5pm, hop to ${hopTarget} for the evening — ${getEveningHopReason(hopTarget)}.`;
   }
@@ -2861,6 +2893,7 @@ const RIDE_HEIGHTS = [
   { re: /Soarin/, name: "Soarin'", cm: 102 },
   { re: /Test Track/, name: 'Test Track', cm: 102 },
   { re: /Smugglers Run/, name: 'Smugglers Run', cm: 97 },
+  { re: /Alien Swirling Saucers/, name: 'Alien Swirling Saucers', cm: 81 },
   { re: /Rock 'n' Roller/, name: "Rock 'n' Roller Coaster", cm: 122 },
   { re: /Slinky/, name: 'Slinky Dog Dash', cm: 97 },
   { re: /Star Tours/, name: 'Star Tours', cm: 102 },
