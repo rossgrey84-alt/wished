@@ -2469,6 +2469,17 @@ function pendingPartySeason(date) {
   return null;
 }
 
+// Orlando's weather by month, for the few lines of advice that depend on it. Nov to Mar is
+// mild by day and chilly after dark, so heat isn't the reason for a midday break. Jun to Sep is
+// hot with near-daily afternoon storms. Apr, May and Oct sit in between.
+function weatherSeason(date) {
+  if (!date) return 'hot';
+  const m = date.getMonth();
+  if (m >= 10 || m <= 2) return 'cool';
+  if (m >= 5 && m <= 8) return 'hot';
+  return 'warm';
+}
+
 function estimateCrowd(date, park) {
   if (park === 'Rest day' || park === 'Travel day' || park === 'Water park') return null;
   const month = date.getMonth();
@@ -2983,6 +2994,7 @@ function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, se
       evening: onProperty ? "Resort dinner — somewhere relaxed near where you're staying. Early to bed; the real trip starts tomorrow." : "Dinner near your hotel. Early night.",
     };
   }
+  const cool = weatherSeason(date) === 'cool';
   if (park === 'Water park') {
     const openPref = a.waterParkOpen;
     let headline;
@@ -2993,7 +3005,9 @@ function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, se
     return {
       headline,
       morning: "Arrive around opening — slides queue up faster than rides do, so the early-morning advantage is real. Wear swimwear under your clothes.",
-      afternoon: "Stay through the heat — the water keeps everyone cool and queues are shortest mid-afternoon. If you want a park evening as well, leave the water park by around 4pm. Cabana hire (~$300+) is the splurge that makes this a different experience.",
+      afternoon: cool
+        ? "The water is heated, but the air can feel cool at this time of year, so pack something warm for when you get out. If the forecast looks cold, swap this day with another. Want a park evening as well? Leave by around 4pm. Cabana hire (~$300+) is the splurge that makes this a different experience."
+        : "Stay through the heat — the water keeps everyone cool and queues are shortest mid-afternoon. If you want a park evening as well, leave the water park by around 4pm. Cabana hire (~$300+) is the splurge that makes this a different experience.",
       evening: "Most families are done after a water park — out by 4-5pm for a quieter night. But if energy's holding up, you've left in time to hop to a park for the evening: dinner and a nighttime show is very doable.",
     };
   }
@@ -3035,7 +3049,7 @@ function generateRationale(park, dayIndex, totalDays, a, date, isRepeatVisit, se
 
   const headline = buildHeadline({ park, dayName, crowd, isArrival, isDeparture, hasYoungKids, allCoasters, calmOnly, splitIntensity, isRepeatVisit, isDay1ShortVisit, arrival, visitNumber });
   const morning = buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProperty, thrill, arrival, isDay1ShortVisit, resort, offPropertyTransport: a.offPropertyTransport, isRepeatVisit, visitNumber, showHeights: hasChildren(a), under3: (a.party.under3 || 0) > 0 });
-  const afternoon = buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, visitNumber, thrill });
+  const afternoon = buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, visitNumber, thrill, cool });
   const partyNight = park === 'Magic Kingdom' ? partyKind(date) : null; // 'halloween' | 'christmas' | null
   const evening = buildEvening({ park, splitEveningPark, isArrival, isDeparture, lateEvenings, earlyEvenings, hasYoungKids, ropeDrop, isDay1ShortVisit, isRepeatVisit, arrival, hopper: effectiveHopper(a), resort, partyNight, thrill, visitNumber });
 
@@ -3149,7 +3163,7 @@ function buildMorning({ park, useLLToday, isArrival, ropeDrop, lateStart, onProp
   return prose;
 }
 
-function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, visitNumber = 1, thrill }) {
+function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useLLToday, arrival, isDay1ShortVisit, isRepeatVisit, visitNumber = 1, thrill, cool = false }) {
   const gentle = thrill === 'family' || thrill === 'calm';
   if (isDay1ShortVisit) {
     if (arrival === 'evening') return "Resort check-in. Maybe pool for an hour if there's time.";
@@ -3157,6 +3171,11 @@ function buildAfternoon({ park, splitRhythm, splitEveningPark, isDeparture, useL
   }
   if (isDeparture) return "Hit the things you missed, then go.";
   if (splitRhythm) {
+    if (cool) {
+      return splitEveningPark
+        ? `Back to the resort from about 1pm for lunch and a proper rest, so everyone has the legs for tonight. You'll head out again this evening, but to ${splitEveningPark} rather than back here.`
+        : "Break from 1 to 4pm. Midday is when the park is busiest, so it's the best time to be away.";
+    }
     return splitEveningPark
       ? `Back to the resort from about 1pm — pool, lunch, a proper break through the hottest hours. You'll head out again this evening, but to ${splitEveningPark} rather than back here.`
       : "Pool break from 1 to 4pm. Park is at its hottest and busiest now.";
@@ -4010,7 +4029,10 @@ function generateTips(a) {
 
   tips.push({ title: 'Keep modifying your Lightning Lane to a better ride', body: "Once you've booked a Multi Pass slot you can keep changing it. Book the easiest available ride just to start the clock, then modify it upward as better times appear. Refresh through the day. That's how people pick up Peter Pan's Flight or Slinky Dog Dash in the afternoon. (Seven Dwarfs, TRON, Guardians, Rise of the Resistance and Flight of Passage aren't in Multi Pass: they're Single Pass only.)" });
   tips.push({ title: 'Your on-ride photos are already in the app', body: "On-ride and character photos sync to My Disney Experience automatically. Memory Maker comes with adult Magic Tickets, so they're free to download. Without it, you can view them in the app but pay to download. Always check there before buying prints at a kiosk." });
-  tips.push({ title: 'Rain is your friend, not your enemy', body: "Summer storms are daily and brief — they pass in 30 minutes and the crowds flee. A cheap poncho from home turns a downpour into the quietest, fastest hour of your day." });
+  const season = weatherSeason(a.dates && a.dates.start ? parseISODate(a.dates.start) : null);
+  if (season === 'cool') tips.push({ title: 'Pack a layer for the evenings', body: "Days from November to March are usually mild, but evenings and early mornings can feel chilly, especially from December to February. A light jumper or fleece for the fireworks saves buying one in the park." });
+  else if (season === 'warm') tips.push({ title: 'Rain is your friend, not your enemy', body: "Showers here are usually short. A cheap poncho from home turns a downpour into a quiet, fast hour while the crowds take cover." });
+  else tips.push({ title: 'Rain is your friend, not your enemy', body: "Summer storms are daily and brief — they pass in 30 minutes and the crowds flee. A cheap poncho from home turns a downpour into the quietest, fastest hour of your day." });
 
   return tips;
 }
