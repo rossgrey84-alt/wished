@@ -1,5 +1,25 @@
-"use client";
 import { GuideLayout, Section, Tip } from "../GuideLayout";
+
+export const metadata = {
+  title: "Where to watch the Disney World fireworks",
+  description: "The best spots for Happily Ever After at Magic Kingdom, Luminous at EPCOT and Fantasmic at Hollywood Studios, including views you don't need a park ticket for.",
+  alternates: { canonical: "/fireworks" },
+  openGraph: {
+    type: "article",
+    siteName: "Wished",
+    locale: "en_GB",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "Wished" }],
+    url: "/fireworks",
+    title: "Where to watch the Disney World fireworks",
+    description: "The best spots for Happily Ever After at Magic Kingdom, Luminous at EPCOT and Fantasmic at Hollywood Studios, including views you don't need a park ticket for.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/opengraph-image.png"],
+    title: "Where to watch the Disney World fireworks",
+    description: "The best spots for Happily Ever After at Magic Kingdom, Luminous at EPCOT and Fantasmic at Hollywood Studios, including views you don't need a park ticket for.",
+  },
+};
 
 export default function FireworksPage() {
   return (
