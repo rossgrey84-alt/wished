@@ -1430,6 +1430,158 @@ function SelectCard({ selected, onClick, title, sub }) {
 // A purpose-built, landscape, single-page artefact — the keepable "master trip board".
 // NOT the stacked at-a-glance cards: a compact 7-column grid of the whole trip, built
 // from the real engine (daySlots / tripShape / holidayStyle / generateStrategy).
+// The printed plan. Page 1 is the at-a-glance summary (the fridge sheet). Then "Before you go"
+// (the decisions, watch-outs and tips), then every day in full, about three to a page. Each day
+// is one block with morning, afternoon and evening side by side, and blocks never split across
+// pages, so a family can print page 1 alone or take a single day's sheet to the park. Plain
+// block flow, so it holds up in Safari (which ignores the landscape setting) as well as Chrome.
+function PrintablePlan({ answers, days, pinnedDays = {} }) {
+  return (
+    <div className="one-page-print" style={{ fontFamily: 'Georgia, serif', color: '#1c1917', padding: '0' }}>
+      <PrintableOnePagePlan answers={answers} days={days} />
+      <PrintBeforeYouGo answers={answers} days={days} />
+      <PrintDayByDay answers={answers} days={days} pinnedDays={pinnedDays} />
+    </div>
+  );
+}
+
+const PRINT_SANS = { fontFamily: 'Helvetica, Arial, sans-serif' };
+const printFmtDay = (d) => d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+const printCrowd = (c) => c == null ? null : (c <= 3 ? ['#65a30d', 'Quieter'] : c <= 5 ? ['#a16207', 'Moderate'] : c <= 7 ? ['#c2410c', 'Busy'] : ['#9a4034', 'Peak']);
+
+function PrintSectionHead({ eyebrow, title }) {
+  return (
+    <div style={{ borderBottom: '2px solid #1c1917', paddingBottom: '7px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+      <div>
+        <div style={{ ...PRINT_SANS, fontSize: '10px', letterSpacing: '2px', textTransform: 'uppercase', color: '#9a7b2e', marginBottom: '3px' }}>{eyebrow}</div>
+        <div style={{ fontSize: '20px', lineHeight: 1.1 }}>{title}</div>
+      </div>
+      <WishLockup height={16} />
+    </div>
+  );
+}
+
+function PrintBeforeYouGo({ answers, days }) {
+  const strategy = generateStrategy(answers, days);
+  const warnings = watchOuts(answers, days);
+  const tips = generateTips(answers);
+  const label = { ...PRINT_SANS, fontSize: '10px', letterSpacing: '1.8px', textTransform: 'uppercase', color: '#9a7b2e', margin: '0 0 6px' };
+  const body = { ...PRINT_SANS, fontSize: '11.5px', lineHeight: 1.45, color: '#44403c' };
+  return (
+    <section className="print-page" style={{ breakBefore: 'page', pageBreakBefore: 'always' }}>
+      <PrintSectionHead eyebrow="Before you go" title="The thinking behind your plan" />
+      {strategy.length > 0 && (
+        <div style={{ marginBottom: '12px' }}>
+          <div style={label}>Wished recommends</div>
+          {strategy.map((s, i) => (
+            <div key={i} style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginBottom: '7px' }}>
+              <div style={{ fontSize: '13.5px', lineHeight: 1.3 }}><span style={{ color: '#9a7b2e' }}>&#10022;</span> {s.decision}</div>
+              {s.why && <div style={{ ...body, marginLeft: '14px' }}>{s.why}</div>}
+              {s.buyList && (
+                <div style={{ ...body, marginLeft: '14px', marginTop: '2px' }}>
+                  <strong style={{ color: '#1c1917', fontWeight: 600 }}>Buy Lightning Lane on:</strong> {s.buyList.join(', ')}.
+                  {s.skipList && s.skipList.length > 0 && <> <strong style={{ color: '#1c1917', fontWeight: 600 }}>Skip it on:</strong> {s.skipList.join(', ')}.</>}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {warnings.length > 0 && (
+        <div style={{ marginBottom: '12px' }}>
+          <div style={label}>Watch out for</div>
+          {warnings.map((w, i) => (
+            <div key={i} style={{ ...body, breakInside: 'avoid', pageBreakInside: 'avoid', marginBottom: '5px', borderLeft: '2px solid #d8d1c2', paddingLeft: '8px' }}>
+              <strong style={{ color: '#1c1917', fontWeight: 600 }}>{w.title}.</strong> {w.body}
+            </div>
+          ))}
+        </div>
+      )}
+      {tips.length > 0 && (
+        <div>
+          <div style={label}>The non-obvious stuff</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '18px', rowGap: '6px' }}>
+            {tips.map((t, i) => (
+              <div key={i} style={{ ...body, fontSize: '11px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                <strong style={{ color: '#1c1917', fontWeight: 600 }}>{t.title}.</strong> {t.body}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PrintDayByDay({ answers, days, pinnedDays }) {
+  const start = answers.dates && answers.dates.start ? parseISODate(answers.dates.start) : null;
+  const end = answers.dates && answers.dates.end ? parseISODate(answers.dates.end) : null;
+  const fmt = (d) => d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+  const slotLabel = { ...PRINT_SANS, fontSize: '9.5px', letterSpacing: '1.5px', textTransform: 'uppercase', color: '#9a7b2e', marginBottom: '2px' };
+  const slotText = { ...PRINT_SANS, fontSize: '12px', lineHeight: 1.42, color: '#292524' };
+  const block = (key, edge, children) => (
+    <div key={key} style={{ breakInside: 'avoid', pageBreakInside: 'avoid', border: '1px solid #e2dccd', borderTop: `4px solid ${edge}`, borderRadius: '3px', padding: '8px 12px 9px', marginBottom: '9px', background: '#fff' }}>
+      {children}
+    </div>
+  );
+  const fh = flyHomeDay(answers, days);
+  return (
+    <section className="print-page" style={{ breakBefore: 'page', pageBreakBefore: 'always' }}>
+      <PrintSectionHead eyebrow="Day by day" title={`${fmt(start)} – ${fmt(end)}`} />
+      {days.map((d, i) => {
+        const r = typeof d.rationale === 'object' && d.rationale ? d.rationale : { headline: d.rationale };
+        const tone = dayTone(d.park);
+        const crowd = isParkName(d.park) ? printCrowd(d.crowd) : null;
+        const tip = generateDayTip(d, i, answers);
+        const warning = pinnedDays[i] !== undefined ? checkPinWarning(i, pinnedDays[i], d, answers) : null;
+        const slots = [['Morning', r.morning], ['Afternoon', r.afternoon], ['Evening', r.evening]].filter(([, t]) => t);
+        return block(i, tone.edge, (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ ...PRINT_SANS, fontSize: '10px', letterSpacing: '1.5px', textTransform: 'uppercase', color: '#78716c' }}>Day {i + 1} · {printFmtDay(d.date)}</span>
+                <span style={{ fontSize: '17px', fontWeight: 'bold', color: tone.ink }}>{dayLabel(d.park, answers)}</span>
+              </div>
+              <div style={{ ...PRINT_SANS, display: 'flex', gap: '10px', alignItems: 'center', fontSize: '10px', color: '#57534e', whiteSpace: 'nowrap' }}>
+                {crowd && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><span style={{ width: '7px', height: '7px', borderRadius: '9px', background: crowd[0], display: 'inline-block' }} />{crowd[1]} crowds</span>}
+                {d.llmp === true && <span style={{ color: '#9a7b2e', fontWeight: 'bold' }}>&#9889; Lightning Lane</span>}
+                {pinnedDays[i] !== undefined && <span>Changed by you</span>}
+              </div>
+            </div>
+            {r.headline && <div style={{ fontSize: '12.5px', fontStyle: 'italic', lineHeight: 1.35, color: '#44403c', margin: '4px 0 7px' }}>{r.headline}</div>}
+            {slots.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${slots.length}, 1fr)`, columnGap: '16px' }}>
+                {slots.map(([lab, t]) => (
+                  <div key={lab}><div style={slotLabel}>{lab}</div><div style={slotText}>{t}</div></div>
+                ))}
+              </div>
+            )}
+            {(d.flag || warning || tip) && (
+              <div style={{ ...PRINT_SANS, fontSize: '11px', lineHeight: 1.4, color: '#57534e', marginTop: '7px', paddingTop: '6px', borderTop: '1px solid #efe9dc' }}>
+                {d.flag && <div style={{ color: '#92400e' }}>&#9873; {d.flag}</div>}
+                {warning && <div style={{ color: '#92400e' }}><strong>Watch out:</strong> {warning}</div>}
+                {tip && <div><strong style={{ color: '#9a7b2e' }}>Tip:</strong> {tip}</div>}
+              </div>
+            )}
+          </>
+        ));
+      })}
+      {fh && block('fly', dayTone('Travel day').edge, (
+        <>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
+            <span style={{ ...PRINT_SANS, fontSize: '10px', letterSpacing: '1.5px', textTransform: 'uppercase', color: '#78716c' }}>Day {fh.dayNumber} · {printFmtDay(fh.date)}</span>
+            <span style={{ fontSize: '17px', fontWeight: 'bold', color: '#57534e' }}>Flying home</span>
+          </div>
+          <div style={{ ...PRINT_SANS, fontSize: '12px', lineHeight: 1.42, color: '#292524', marginTop: '5px' }}>{flyHomeText(answers).body}</div>
+        </>
+      ))}
+      <div style={{ ...PRINT_SANS, marginTop: '6px', fontSize: '9px', color: '#a8a29e', textAlign: 'center' }}>
+        Your plan online, with the option to change any day: the link you saved, or getwished.com
+      </div>
+    </section>
+  );
+}
+
 function PrintableOnePagePlan({ answers, days }) {
   const style = holidayStyle(answers, days).name;
   const chips = tripShape(answers, days);
@@ -1442,12 +1594,21 @@ function PrintableOnePagePlan({ answers, days }) {
   const crowdWord = (c) => c == null ? null : (c <= 3 ? 'Quieter' : c <= 5 ? 'Moderate' : c <= 7 ? 'Busy' : 'Peak');
   const parkInk = (p) => ({ 'Magic Kingdom': '#4b4b7a', 'EPCOT': '#3a5670', 'Hollywood Studios': '#7a4a57', 'Animal Kingdom': '#4a6342' }[p] || '#8a7a52');
 
+  // Name what each ⚑ means, grouped: "Festival of the Arts is on: Sat 6, Thu 11, Mon 15 Feb".
+  const flagged = [];
+  days.forEach((d) => {
+    if (!d.flag) return;
+    const g = flagged.find(x => x.flag === d.flag);
+    if (g) g.dates.push(d.date); else flagged.push({ flag: d.flag, dates: [d.date] });
+  });
+  const shortDay = (d) => d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+
   return (
-    <div className="one-page-print" style={{ fontFamily: 'Georgia, serif', color: '#1c1917', padding: '0' }}>
+    <section className="print-page">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #1c1917', paddingBottom: '9px', marginBottom: '12px' }}>
         <div>
           <div style={{ marginBottom: '5px' }}><WishLockup height={20} /></div>
-          <div style={{ fontSize: '24px', lineHeight: 1.05 }}>Your One-Page Wished Plan</div>
+          <div style={{ fontSize: '24px', lineHeight: 1.05 }}>Your Wished Plan</div>
           <div style={{ fontSize: '12.5px', color: '#57534e', marginTop: '4px' }}>{fmt(start)} – {fmt(end)} &nbsp;·&nbsp; {style}</div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', maxWidth: '50%', justifyContent: 'flex-end' }}>
@@ -1514,6 +1675,16 @@ function PrintableOnePagePlan({ answers, days }) {
             ))}
           </div>
         </div>
+        {flagged.length > 0 && (
+          <div style={{ flex: 1.4 }}>
+            <div style={{ fontSize: '10.5px', letterSpacing: '2px', textTransform: 'uppercase', color: '#9a7b2e', fontFamily: 'Helvetica, Arial, sans-serif', marginBottom: '5px' }}>&#9873; On during your trip</div>
+            {flagged.map((g, i) => (
+              <div key={i} style={{ fontSize: '11px', color: '#292524', lineHeight: 1.35, marginBottom: '4px' }}>
+                {g.flag}: <span style={{ color: '#57534e' }}>{g.dates.map(shortDay).join(', ')}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <div style={{ flex: 1, fontSize: '8.5px', color: '#78716c', fontFamily: 'Helvetica, Arial, sans-serif', lineHeight: 1.7 }}>
           <div style={{ letterSpacing: '1px', textTransform: 'uppercase', color: '#9a7b2e', marginBottom: '3px' }}>Legend</div>
           AM morning · MID midday · EVE evening<br />
@@ -1523,9 +1694,9 @@ function PrintableOnePagePlan({ answers, days }) {
       </div>
 
       <div style={{ marginTop: '10px', fontSize: '8.5px', color: '#a8a29e', fontFamily: 'Helvetica, Arial, sans-serif', textAlign: 'center' }}>
-        Built around your family, hotel, dates, arrival day and pace &nbsp;·&nbsp; Full day-by-day detail in your Wished plan &nbsp;·&nbsp; getwished.com
+        Built around your family, hotel, dates, arrival day and pace &nbsp;·&nbsp; The thinking behind it and every day in full follow on the next pages &nbsp;·&nbsp; getwished.com
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -1587,7 +1758,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
           .one-page-print { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; }
         }
       `}</style>
-      <PrintableOnePagePlan answers={answers} days={days} />
+      <PrintablePlan answers={answers} days={days} pinnedDays={pinnedDays} />
       <div className="live-plan">
       <div className="flex items-center gap-2 flex-wrap mb-10 no-print">
         {[
@@ -2037,7 +2208,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
           className="flex items-center gap-2 text-sm tracking-[0.18em] uppercase px-6 py-3 transition-colors"
           style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e', border: '1px solid #d9c89a', background: '#f9f6ef' }}
         >
-          <Printer size={14} /> Print one-page plan
+          <Printer size={14} /> Print my plan
         </button>
         <button
           onClick={onReset}
