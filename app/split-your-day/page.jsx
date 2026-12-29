@@ -1,5 +1,25 @@
-"use client";
 import { GuideLayout, Section, Tip } from "../GuideLayout";
+
+export const metadata = {
+  title: "Split your Disney World park day in three",
+  description: "Why a morning in the park, a midday break and an evening back out beats a twelve-hour slog at Disney World, especially in the summer heat.",
+  alternates: { canonical: "/split-your-day" },
+  openGraph: {
+    type: "article",
+    siteName: "Wished",
+    locale: "en_GB",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "Wished" }],
+    url: "/split-your-day",
+    title: "Split your Disney World park day in three",
+    description: "Why a morning in the park, a midday break and an evening back out beats a twelve-hour slog at Disney World, especially in the summer heat.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/opengraph-image.png"],
+    title: "Split your Disney World park day in three",
+    description: "Why a morning in the park, a midday break and an evening back out beats a twelve-hour slog at Disney World, especially in the summer heat.",
+  },
+};
 
 export default function SplitYourDayPage() {
   return (
