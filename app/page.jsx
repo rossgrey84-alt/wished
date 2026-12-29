@@ -1,6 +1,7 @@
 "use client";
+import WishLockup from './WishLockup';
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown } from 'lucide-react';
 import posthog from 'posthog-js';
 
 // ---- Analytics (PostHog) ----
@@ -103,21 +104,6 @@ function RevealPause() {
         Building your strategy
       </div>
     </div>
-  );
-}
-
-// The Wished wordmark lockup (Fix A) — "WISHED" with the gold four-point star on its own W. No
-// separate W icon here: our mark IS the letter W, so placing the icon beside the word reads as a
-// doubled "W WISHED". The standalone W mark lives in the favicon and avatar instead, where it
-// stands alone. The star stays the brand signal, floating off the wordmark's W.
-function WishLockup({ height = 22, dark = false, className = '' }) {
-  const color = dark ? '#f4f1ea' : '#9a7b2e';
-  const starColor = dark ? '#c9a94e' : '#9a7b2e';
-  return (
-    <svg height={height} viewBox="-6 -66 410 84" role="img" aria-label="Wished" className={className} style={{ display: 'block', overflow: 'visible' }}>
-      <text x="0" y="0" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="500" fontSize="64" letterSpacing="8" fill={color}>WISHED</text>
-      <path d="M0,-9 L2.2,-2.2 L9,0 L2.2,2.2 L0,9 L-2.2,2.2 L-9,0 L-2.2,-2.2 Z" fill={starColor} transform="translate(49,-54)" />
-    </svg>
   );
 }
 
@@ -404,18 +390,21 @@ export default function DisneyPlanner() {
       <div className="max-w-3xl mx-auto px-6 py-12 md:py-20">
         <header className="mb-6 md:mb-16 no-print">
           <div className="flex items-center justify-between mb-2 flex-wrap gap-3">
-            <WishLockup height={22} />
+            <WishLockup height={28} className="h-6 md:h-7 w-auto" />
             {step > 0 && step <= totalSteps ? (
               <div className="text-xs tracking-[0.2em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
                 {step} / {totalSteps}
               </div>
             ) : (
-              <nav className="flex items-center gap-5 flex-wrap">
+              <nav className="flex items-center gap-4 md:gap-5 flex-wrap">
                 <a href="/guides" style={{ textDecoration: 'none' }}>
                   <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#78716c' }}>Guides</span>
                 </a>
                 <a href="/about" style={{ textDecoration: 'none' }}>
                   <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#78716c' }}>About</span>
+                </a>
+                <a href="/contact" style={{ textDecoration: 'none' }}>
+                  <span className="text-xs tracking-[0.18em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#78716c' }}>Contact</span>
                 </a>
               </nav>
             )}
@@ -531,42 +520,54 @@ function Intro({ onStart }) {
           Walt Disney World, planned around your family. In minutes.
         </h1>
         <p className="text-sm md:text-lg text-stone-600 max-w-xl leading-relaxed mb-5">
-          A tailored day-by-day plan for your family, dates and pace, made for UK families on a one or two-week trip. No spreadsheets, no guesswork.
+          A day-by-day plan for your dates, your children's ages and your pace. For UK families, from a few nights to three weeks. No spreadsheets, no guesswork.
         </p>
 
+        <div className="mb-8">{CTA}</div>
+
         <div className="rounded-lg max-w-sm mb-3 overflow-hidden" style={{ border: '1px solid #e7ddc8', background: 'linear-gradient(180deg,#fdfaf3 0%,#f6efe0 100%)', boxShadow: '0 14px 36px -16px rgba(28,25,23,0.32)' }}>
-          <div className="px-5 pt-3.5 pb-2">
-            <span className="text-[10px] tracking-[0.22em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>Sample Wished strategy</span>
+          {/* Real engine output: 2 adults, 2 children aged 3-12, 1-15 Aug 2027, evening arrival, hire car, rope drop, family rides. */}
+          <div className="px-5 pt-3.5 pb-2.5 flex items-baseline justify-between gap-3" style={{ borderBottom: '1px solid #ece3cf' }}>
+            <span className="text-[10px] tracking-[0.2em] uppercase shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>From a Wished plan</span>
+            <span className="text-[11px] text-stone-500 italic text-right" style={{ fontFamily: 'Georgia, serif' }}>Family of four, two weeks in August</span>
           </div>
-          <div className="px-5 pb-4">
-            <div className="text-[11px] tracking-[0.1em] uppercase mb-2 text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Day 1 · Arrival day</div>
+          <div className="px-5 pt-3 pb-4">
+            <div className="flex items-baseline justify-between gap-3 mb-2">
+              <span className="text-[17px] text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>Day 2 · Magic Kingdom</span>
+              <span className="text-[10px] tracking-[0.12em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>Mon 2 Aug</span>
+            </div>
             {[
-              ['Morning', 'Travel & arrive', 'Keep it light', '#c9b48a'],
-              ['Midday', 'Settle & pool', "Protect everyone's energy", '#a9bfa2'],
-              ['Evening', 'EPCOT', 'An easy first park', '#a7b9cc'],
-            ].map(([t, p, r, dot]) => (
-              <div key={t} className="flex items-baseline gap-3 py-[3px]">
-                <span className="w-[54px] shrink-0 text-[8px] tracking-[0.12em] uppercase text-stone-400" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{t}</span>
-                <span className="w-1.5 h-1.5 rounded-full shrink-0 self-center" style={{ background: dot }} />
-                <span className="text-[13px] text-stone-900" style={{ fontFamily: 'Georgia, serif' }}>{p}</span>
-                <span className="text-[11px] text-stone-500 italic ml-auto text-right" style={{ fontFamily: 'Georgia, serif' }}>{r}</span>
+              ['Morning', "Rope drop Seven Dwarfs, then Tiana's", 'Leave 75 minutes before opening. Minimum heights 97cm and 102cm.'],
+              ['Midday', "Multi Pass: Peter Pan's Flight and Big Thunder", 'Lunch in the park. Booking a table? 11am beats the rush.'],
+              ['Evening', 'Happily Ever After fireworks', 'Claim a spot on the hub grass 60 to 90 minutes early.'],
+            ].map(([t, main, sub]) => (
+              <div key={t} className="flex gap-3 py-1.5">
+                <span className="w-[50px] shrink-0 pt-[4px] text-[9px] tracking-[0.12em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>{t}</span>
+                <div className="min-w-0">
+                  <div className="text-[13.5px] text-stone-900 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>{main}</div>
+                  <div className="text-[11.5px] text-stone-500 leading-snug mt-0.5" style={{ fontFamily: 'Georgia, serif' }}>{sub}</div>
+                </div>
               </div>
             ))}
             <div className="mt-3 px-3 py-2.5 rounded" style={{ background: 'rgba(154,123,46,0.07)', borderLeft: '2px solid #c9a94e' }}>
               <div className="flex items-center gap-1.5 mb-1">
                 <WishStar size={12} />
-                <span className="text-[10px] tracking-[0.16em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>Why this works</span>
+                <span className="text-[10px] tracking-[0.16em] uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#7b6224' }}>Why Magic Kingdom today</span>
               </div>
-              <p className="text-[12px] text-stone-700 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>You still get a Disney evening, but Magic Kingdom waits for your first full day, when everyone's rested.</p>
+              <p className="text-[12px] text-stone-700 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>It has the most to do, so it gets your first full day while everyone's fresh. You land in the evening, so Day 1 is a gentle few hours at EPCOT.</p>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {[['1', 'EPCOT'], ['2', 'Magic Kingdom'], ['3', 'Hollywood Studios'], ['4', 'Magic Kingdom'], ['5', 'Water park']].map(([n, pk]) => (
+                <span key={n} className="text-[10.5px] px-2 py-0.5 rounded-full whitespace-nowrap" style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${n === '2' ? '#c9a94e' : '#e2d8c3'}`, background: n === '2' ? 'rgba(154,123,46,0.1)' : 'transparent', color: n === '2' ? '#7b6224' : '#78716c' }}>{n} · {pk}</span>
+              ))}
+              <span className="text-[10.5px] text-stone-500 italic" style={{ fontFamily: 'Georgia, serif' }}>and 10 more days</span>
             </div>
           </div>
         </div>
         <p className="text-xs md:text-[13px] text-stone-500 max-w-sm mb-5 flex items-start gap-2 leading-snug" style={{ fontFamily: 'Georgia, serif' }}>
           <span style={{ color: '#9a7b2e' }}>✦</span>
-          <span>Your real plan adapts to your hotel, your children's ages, arrival time and pace.</span>
+          <span>Yours is built from your answers: your dates, your hotel, your children's ages, when you land and how you like to do things.</span>
         </p>
-
-        {CTA}
       </div>
 
       <div className="border-t border-stone-300 pt-16 mb-20">
@@ -1314,31 +1315,22 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
       `}</style>
       <PrintableOnePagePlan answers={answers} days={days} />
       <div className="live-plan">
-      <div className="flex items-center justify-between mb-8 pb-4 border-b border-stone-300 no-print">
-        <WishLockup height={18} />
-        <div className="flex items-center gap-4 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap mb-10 no-print">
+        {[
+          { key: 'days', label: 'Your days', icon: <ChevronDown size={13} />, onClick: () => { const el = document.getElementById('day-by-day'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, primary: true },
+          { key: 'copy', label: copied ? 'Link copied' : 'Copy link', icon: copied ? <Check size={13} /> : <Copy size={13} />, onClick: copyLink },
+          { key: 'print', label: 'Print', icon: <Printer size={13} />, onClick: printPlan },
+          { key: 'new', label: 'New plan', icon: <RotateCcw size={13} />, onClick: onReset },
+        ].map(b => (
           <button
-            onClick={copyLink}
-            className="flex items-center gap-2 text-xs tracking-[0.18em] uppercase text-stone-600 hover:text-stone-900 transition-colors"
-            style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
+            key={b.key}
+            onClick={b.onClick}
+            className="flex items-center gap-1.5 px-3 min-h-[36px] text-[11px] tracking-[0.14em] uppercase transition-colors rounded-full"
+            style={{ fontFamily: 'Helvetica, Arial, sans-serif', border: `1px solid ${b.primary ? '#c9a94e' : '#d6cdb8'}`, color: b.primary ? '#7b6224' : '#57534e', background: b.primary ? 'rgba(154,123,46,0.08)' : 'transparent' }}
           >
-            {copied ? <><Check size={13} /> Link copied</> : <><Copy size={13} /> Copy link</>}
+            {b.icon} {b.label}
           </button>
-          <button
-            onClick={printPlan}
-            className="flex items-center gap-2 text-xs tracking-[0.18em] uppercase text-stone-600 hover:text-stone-900 transition-colors"
-            style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
-          >
-            <Printer size={13} /> Print one-page plan
-          </button>
-          <button
-            onClick={onReset}
-            className="flex items-center gap-2 text-xs tracking-[0.18em] uppercase text-stone-600 hover:text-stone-900 transition-colors"
-            style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
-          >
-            <RotateCcw size={13} /> Start a new plan
-          </button>
-        </div>
+        ))}
       </div>
       <div className="mb-12">
         <div className="text-xs tracking-[0.4em] uppercase mb-4" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>
@@ -1490,9 +1482,15 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
         <p className="text-sm text-stone-500 mb-5 max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>
           Your whole trip, day by day — the scannable version of your plan.
         </p>
-        <p className="text-[11px] tracking-[0.18em] uppercase text-stone-400 mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
-          Tap any day to see the detail
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-3 text-[11px] tracking-[0.12em] uppercase text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+          <span>Tap any day for the detail</span>
+          <span className="inline-flex items-center gap-2">
+            Crowds:
+            {[['#65a30d', 'Quieter'], ['#a16207', 'Moderate'], ['#c2410c', 'Busy'], ['#9a4034', 'Peak']].map(([c, w]) => (
+              <span key={w} className="inline-flex items-center gap-1 normal-case tracking-normal text-[11px]"><span className="inline-block w-2 h-2 rounded-full" style={{ background: c }} />{w}</span>
+            ))}
+          </span>
+        </div>
 
         <div className="space-y-2">
           {days.map((d, i) => {
@@ -1504,8 +1502,10 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
             const s = daySlots(d, answers, i, days.length);
             const rows = [['AM', s.am], ['MID', s.mid], ['EVE', s.eve]];
             const crowdColour = d.crowd == null ? null : (d.crowd <= 3 ? '#65a30d' : d.crowd <= 5 ? '#a16207' : d.crowd <= 7 ? '#c2410c' : '#9a4034');
+            const crowdWord = d.crowd == null ? null : (d.crowd <= 3 ? 'Quieter' : d.crowd <= 5 ? 'Moderate' : d.crowd <= 7 ? 'Busy' : 'Peak');
+            const tone = dayTone(d.park);
             return (
-              <div key={i} id={`day-${i}`} className={`plan-day border ${isOpen ? 'border-stone-300 bg-stone-50/60' : 'border-stone-200 bg-stone-50/40'} transition-colors`}>
+              <div key={i} id={`day-${i}`} className={`plan-day border ${isOpen ? 'border-stone-300' : 'border-stone-200'} transition-colors`} style={{ borderLeft: `4px solid ${tone.edge}`, background: isOpen ? tone.open : tone.closed }}>
                 {/* Always-visible summary row — the whole day at a glance */}
                 <button
                   onClick={() => toggleDay(i)}
@@ -1518,7 +1518,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                         <span className="text-xs tracking-[0.2em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
                           Day {i + 1}{d.date ? ` · ${d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}
                         </span>
-                        {crowdColour && <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: crowdColour }} />}
+                        {crowdColour && <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: crowdColour }} title={`Crowd forecast: ${crowdWord}`} aria-label={`Crowd forecast: ${crowdWord}`} role="img" />}
                         {d.llmp === true && (
                           <span className="text-[10px] px-1.5 py-0.5 tracking-wider uppercase" style={{ fontFamily: 'Helvetica, Arial, sans-serif', background: '#f0e9d6', color: '#9a7b2e', border: '1px solid #d9c89a' }}>
                             ⚡ Lightning Lane
@@ -1536,7 +1536,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                         )}
                       </div>
                       {/* line 2: park label */}
-                      <div className="text-xl md:text-2xl text-stone-900 italic leading-tight mb-2.5" style={{ fontFamily: 'Georgia, serif' }}>
+                      <div className="text-xl md:text-2xl italic leading-tight mb-2.5" style={{ fontFamily: 'Georgia, serif', color: tone.ink }}>
                         {dayLabel(d.park, answers)}
                       </div>
                       {/* line 3: AM / MID / EVE chips — the scannable substance */}
@@ -1677,7 +1677,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
             if (!fh) return null;
             const t = flyHomeText(answers);
             return (
-              <div className="plan-day border border-stone-200 bg-stone-50/40 p-4 md:p-5">
+              <div className="plan-day border border-stone-200 p-4 md:p-5" style={{ borderLeft: `4px solid ${dayTone('Travel day').edge}`, background: dayTone('Travel day').closed }}>
                 <div className="flex items-center gap-2.5 flex-wrap mb-1">
                   <span className="text-xs tracking-[0.2em] uppercase text-stone-500 shrink-0" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
                     Day {fh.dayNumber} · {fh.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
@@ -1694,7 +1694,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
 
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[10px] tracking-wide uppercase text-stone-400" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
           <span>AM morning · MID midday · EVE evening</span>
-          <span className="inline-flex items-center gap-1"><WishStar size={9} color="#9a7b2e" /> Lightning Lane recommended</span>
+          <span className="inline-flex items-center gap-1">⚡ Lightning Lane recommended</span>
         </div>
         {answers.lightning !== 'none' && (
           <p className="mt-4 text-sm text-stone-500 leading-relaxed max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>
@@ -3092,6 +3092,20 @@ function isParkName(p) {
 
 // Muted, functional colour-coding for the at-a-glance grid — enough to scan, restrained enough
 // to stay on-brand.
+// Each park's colour on the day cards: a solid left edge, a faint wash, and the park name in the
+// park's ink. Same family of muted tones as the slot chips and the printed plan.
+function dayTone(park) {
+  const t = {
+    'Magic Kingdom':     { edge: '#7c7cb4', ink: '#3f3f6e', closed: '#f6f5fb', open: '#efeef8' },
+    'EPCOT':             { edge: '#6d93b3', ink: '#2f4b63', closed: '#f4f8fb', open: '#ebf2f7' },
+    'Hollywood Studios': { edge: '#b47d8c', ink: '#6e3f4c', closed: '#fbf5f7', open: '#f7edf0' },
+    'Animal Kingdom':    { edge: '#7f9f73', ink: '#405a38', closed: '#f5f9f3', open: '#edf4ea' },
+    'Water park':        { edge: '#6aa6a0', ink: '#2f5c57', closed: '#f3f9f8', open: '#e9f4f3' },
+    'Rest day':          { edge: '#c9a94e', ink: '#6b5420', closed: '#fbf8f0', open: '#f6f0e1' },
+  }[park];
+  return t || { edge: '#bdb5a6', ink: '#44403c', closed: 'rgba(250,250,249,0.6)', open: 'rgba(245,245,244,0.8)' };
+}
+
 function slotTone(kind) {
   switch (kind) {
     case 'Magic Kingdom':     return { bg: '#ece9f5', fg: '#4b4b7a' };
@@ -3283,7 +3297,7 @@ function tripShape(a, days) {
 function generateStrategy(a, days) {
   const PARKS = ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'];
   const isPark = (p) => PARKS.includes(p);
-  const wd = (d) => (d && d.date) ? d.date.toLocaleDateString('en-GB', { weekday: 'long' }) : null;
+  const wd = (d) => (d && d.date) ? d.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : null;
   const numDays = days.length;
   const parkDays = days.filter(d => isPark(d.park));
   if (!parkDays.length) return [];
@@ -3355,12 +3369,15 @@ function generateStrategy(a, days) {
       why: `It earns its keep most on ${parks}; on the quieter days you'd be fine without it.`,
     });
   } else {
-    const parks = [...new Set(llDays.map(d => d.park))];
     const buyList = llDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
-    const skipList = days.filter(d => !llDays.includes(d)).map(d => `Day ${days.indexOf(d) + 1}`);
+    const skipDays = parkDays.filter(d => !llDays.includes(d)); // park days only: rest and water park days never needed it
+    const skipList = skipDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
+    const most = llDays.length >= Math.ceil(parkDays.length * 0.7);
     out.push({
-      decision: "Buy Lightning Lane only on the days that earn it.",
-      why: `On ${parks.join(' and ')} the crowds and ride layout earn it back; elsewhere rope drop gets you the same rides for free.`,
+      decision: most ? "Buy Lightning Lane on most park days, not all." : "Buy Lightning Lane only on the days that earn it.",
+      why: most
+        ? "Your dates are busy, so it pays for itself on most days. Skip it on the shorter or quieter days listed."
+        : "It's worth it on your busiest days. On the others, an early start gets you the same rides for free.",
       buyList,
       skipList,
     });
