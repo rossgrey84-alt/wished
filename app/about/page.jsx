@@ -39,7 +39,7 @@ export default function AboutPage() {
         />
         <figcaption
           className="mt-2 text-center text-xs tracking-[0.18em] uppercase"
-          style={{ fontFamily: "Helvetica, Arial, sans-serif", color: "#9a7b2e" }}
+          style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
         >
           Under the castle, Magic Kingdom
         </figcaption>
@@ -73,7 +73,7 @@ export default function AboutPage() {
         <p>That's all Wished is. The plan I wish I'd had.</p>
         <p
           className="text-sm tracking-[0.18em] uppercase pt-2"
-          style={{ fontFamily: "Helvetica, Arial, sans-serif", color: "#9a7b2e" }}
+          style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
         >
           — Ross
         </p>

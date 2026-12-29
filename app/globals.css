@@ -1,3 +1,13 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Wished type: Manrope for text, Fraunces for headings and the wordmark. Both self-hosted
+   (no requests to Google from visitors' browsers). */
+:root {
+  --font-wished: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+}
+html, body {
+  font-family: var(--font-wished);
+}

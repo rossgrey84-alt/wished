@@ -8,7 +8,7 @@ export function GuideLayout({ active, eyebrow, title, intro, children }) {
       className="min-h-screen w-full"
       style={{
         background: "linear-gradient(180deg, #f4f1ea 0%, #ebe5d8 100%)",
-        fontFamily: 'Georgia, "Times New Roman", serif',
+        fontFamily: 'var(--font-wished)',
       }}
     >
       <div className="max-w-3xl mx-auto px-6 py-12 md:py-16">
@@ -17,11 +17,11 @@ export function GuideLayout({ active, eyebrow, title, intro, children }) {
         <div className="mb-12">
           <div
             className="text-xs tracking-[0.3em] uppercase mb-4"
-            style={{ fontFamily: "Helvetica, Arial, sans-serif", color: "#9a7b2e" }}
+            style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
           >
             {eyebrow}
           </div>
-          <h1 className="text-4xl md:text-5xl text-stone-900 font-normal italic mb-6 leading-tight">
+          <h1 className="text-4xl md:text-5xl text-stone-900 font-semibold tracking-tight mb-6 leading-tight" style={{ fontFamily: "var(--font-display)" }}>
             {title}
           </h1>
           <p className="text-lg text-stone-700 leading-relaxed max-w-2xl">{intro}</p>
@@ -33,7 +33,7 @@ export function GuideLayout({ active, eyebrow, title, intro, children }) {
           <Link href="/" style={{ textDecoration: "none" }}>
             <span
               className="inline-flex items-center gap-2 text-xs tracking-[0.2em] uppercase transition-colors"
-              style={{ fontFamily: "Helvetica, Arial, sans-serif", color: "#9a7b2e" }}
+              style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
             >
               ← Build your plan with Wished
             </span>
@@ -48,8 +48,8 @@ export function Section({ heading, children }) {
   return (
     <section>
       <h2
-        className="text-2xl text-stone-900 italic mb-4 leading-tight"
-        style={{ fontFamily: "Georgia, serif" }}
+        className="text-2xl text-stone-900 font-semibold tracking-tight mb-4 leading-tight"
+        style={{ fontFamily: 'var(--font-display)' }}
       >
         {heading}
       </h2>
@@ -63,7 +63,7 @@ export function Tip({ label, children }) {
     <div className="p-4 bg-stone-100/70" style={{ borderLeft: "2px solid #9a7b2e" }}>
       <div
         className="text-xs tracking-[0.2em] uppercase mb-1.5"
-        style={{ fontFamily: "Helvetica, Arial, sans-serif", color: "#9a7b2e" }}
+        style={{ fontFamily: 'var(--font-wished)', color: "#9a7b2e" }}
       >
         {label || "Insider tip"}
       </div>
