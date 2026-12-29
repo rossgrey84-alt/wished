@@ -6,18 +6,45 @@ import posthog from 'posthog-js';
 
 // ---- Analytics (PostHog) ----
 // Only the named MVP funnel events, fired explicitly through track(). Autocapture, automatic
-// pageviews and session recording are all OFF — we send exactly the events we choose, nothing
-// else. UTM params + a derived source are registered once as super properties, so every event
-// carries them. Persistence is localStorage only (no cookies). Invisible to users.
+// pageviews and session recording are all OFF, so we send exactly the events we choose. UTM
+// params + a derived source are registered once as super properties, so every event carries
+// them. Persistence is localStorage only (no cookies). Statistics only: nobody is identified,
+// no email addresses are sent, and plan links are scrubbed from URLs before anything leaves the
+// browser. Off on this device if the person turned it off on /privacy, or if their browser
+// sends Do Not Track or Global Privacy Control. The privacy page describes exactly this, so
+// keep the two in step.
 //
 // Requires two Vercel env vars: NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN and NEXT_PUBLIC_POSTHOG_HOST.
-// With no token set, track() is a silent no-op — safe in dev.
+// With no token set, track() is a silent no-op, safe in dev.
 let phReady = false;
+const ANALYTICS_KEY = 'wished_analytics'; // 'off' = turned off on /privacy (AnalyticsChoice.jsx uses the same key)
+function analyticsAllowed() {
+  try {
+    if (window.localStorage.getItem(ANALYTICS_KEY) === 'off') return false;
+    if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return false;
+  } catch { /* storage blocked: fall through */ }
+  return true;
+}
+// A shared plan link carries the family's answers inside it. Keep the fact it was a shared
+// plan, drop the answers.
+function stripPlanParam(v) {
+  if (typeof v !== 'string' || v.indexOf('plan=') === -1) return v;
+  return v.replace(/([?&])plan=[^&#]*/g, '$1plan=shared');
+}
+function scrubEvent(ev) {
+  try {
+    if (!ev) return ev;
+    [ev.properties, ev.$set, ev.$set_once, ev.properties && ev.properties.$set, ev.properties && ev.properties.$set_once].forEach(o => {
+      if (o && typeof o === 'object') Object.keys(o).forEach(k => { o[k] = stripPlanParam(o[k]); });
+    });
+  } catch { /* never block an event over scrubbing */ }
+  return ev;
+}
 function initAnalytics() {
   if (phReady || typeof window === 'undefined') return;
   const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://eu.i.posthog.com';
-  if (!token) return;
+  if (!token || !analyticsAllowed()) return;
   try {
     posthog.init(token, {
       api_host: host,
@@ -26,6 +53,14 @@ function initAnalytics() {
       capture_pageleave: true,
       disable_session_recording: true,
       persistence: 'localStorage',
+      person_profiles: 'identified_only',
+      respect_dnt: true,
+      capture_exceptions: false,   // only our named events, nothing else
+      disable_surveys: true,
+      disable_web_experiments: true,
+      advanced_disable_flags: true,   // no feature flags: the flags call sends the first URL unscrubbed
+      advanced_disable_decide: true,  // older name for the same switch
+      before_send: scrubEvent,
     });
     const q = new URLSearchParams(window.location.search);
     const utm = {};
@@ -64,11 +99,7 @@ const STEP_NAMES = {
 };
 function track(event, properties = {}) {
   if (typeof window === 'undefined') return; // browser only
-  try { if (phReady) posthog.capture(event, properties); } catch { /* never throw from analytics */ }
-}
-function identifyUser(email) {
-  if (typeof window === 'undefined') return;
-  try { if (phReady) posthog.identify(email); } catch { /* never throw from analytics */ }
+  try { if (phReady && analyticsAllowed()) posthog.capture(event, properties); } catch { /* never throw from analytics */ }
 }
 
 // ---- The Wished star ----
@@ -107,11 +138,12 @@ function RevealPause() {
   );
 }
 
-// Email capture — shown after the at-a-glance, framed as delivery not marketing. Captures via
-// PostHog (identify + email_submitted) regardless, and POSTs to a Formspree-style endpoint when
-// NEXT_PUBLIC_FORMSPREE_ENDPOINT is set, attaching the person's plan link and archetype.
+// Email capture, shown after the at-a-glance and framed as delivery, not marketing. Everything
+// goes to /api/save-plan, which emails the plan, alerts Ross, and only puts the address on the
+// reminders list (Resend contacts) if the box is ticked. PostHog gets a count, never the address.
 function EmailCapture({ answers, pinnedDays, days }) {
   const [email, setEmail] = useState('');
+  const [reminders, setReminders] = useState(false); // unticked: reminders need a clear yes
   const [status, setStatus] = useState('idle'); // idle | sending | done | dismissed
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -124,44 +156,30 @@ function EmailCapture({ answers, pinnedDays, days }) {
     let planUrl = '';
     try { planUrl = `${window.location.origin}/?plan=${encodePlan(answers, pinnedDays)}`; } catch {}
     try {
-      identifyUser(clean);
-      track('email_submitted', { holiday_style: style, park_days: parkDays, pace: answers.intensity, resort_type: answers.property, lightning_lane_preference: answers.lightning });
+      track('email_submitted', { holiday_style: style, park_days: parkDays, pace: answers.intensity, resort_type: answers.property, lightning_lane_preference: answers.lightning, reminders });
     } catch {}
-    try {
-      const endpoint = process.env.NEXT_PUBLIC_FORMSPREE_ENDPOINT;
-      if (endpoint) {
-        const p = answers.party || {};
-        const partyStr = [
-          p.adults ? `${p.adults} adult${p.adults > 1 ? 's' : ''}` : null,
-          p.teens ? `${p.teens} teen${p.teens > 1 ? 's' : ''}` : null,
-          p.kids ? `${p.kids} child${p.kids > 1 ? 'ren' : ''}` : null,
-          p.under3 ? `${p.under3} under 3` : null,
-        ].filter(Boolean).join(', ');
-        const paceLabel = { all: 'High energy', family: 'Family pace', calm: 'Calm', split: 'Mixed party' }[answers.intensity] || '—';
-        await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            _subject: `New Wished lead · ${style} · ${parkDays} park days`,
-            email: clean,
-            trip: `${parkDays} park days · ${answers.dates?.start || '?'} to ${answers.dates?.end || '?'}`,
-            party: partyStr || '—',
-            pace: paceLabel,
-            resort: answers.property === 'on' ? (answers.resort || 'On-property') : 'Off-property',
-            lightning: answers.lightning || '—',
-            plan_style: style,
-            open_their_plan: planUrl,
-          }),
-        });
-      }
-    } catch { /* analytics already captured it; never block the user */ }
-
-    // Send the user their branded "plan saved" email via our Resend route.
+    const p = answers.party || {};
+    const partyStr = [
+      p.adults ? `${p.adults} adult${p.adults > 1 ? 's' : ''}` : null,
+      p.teens ? `${p.teens} teen${p.teens > 1 ? 's' : ''}` : null,
+      p.kids ? `${p.kids} child${p.kids > 1 ? 'ren' : ''}` : null,
+      p.under3 ? `${p.under3} under 3` : null,
+    ].filter(Boolean).join(', ');
+    const paceLabel = { all: 'High energy', family: 'Family pace', calm: 'Calm', split: 'Mixed party' }[answers.intensity] || '';
+    // One call does it all: the family's plan email, Ross's alert, and the reminders list if ticked.
     try {
       await fetch('/api/save-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: clean, planUrl, style }),
+        body: JSON.stringify({
+          email: clean, planUrl, style, reminders,
+          trip: {
+            start: answers.dates?.start || '', end: answers.dates?.end || '', parkDays,
+            party: partyStr, pace: paceLabel,
+            resort: answers.property === 'on' ? (answers.resort || 'On-property') : 'Off-property',
+            lightning: answers.lightning || '',
+          },
+        }),
       });
     } catch { /* email is best-effort; never block the confirmation */ }
 
@@ -175,7 +193,7 @@ function EmailCapture({ answers, pinnedDays, days }) {
       <div className="border border-stone-200 bg-stone-50/50 px-6 py-8 mb-12 text-center">
         <div className="flex justify-center mb-3"><WishStar size={18} /></div>
         <div className="text-xl text-stone-900 mb-1" style={{ fontFamily: 'Georgia, serif' }}>Your plan is saved.</div>
-        <p className="text-stone-600 max-w-md mx-auto leading-relaxed">We've emailed you a link to your plan. Your day-by-day plan continues below.</p>
+        <p className="text-stone-600 max-w-md mx-auto leading-relaxed">{reminders ? "We've emailed you a link to your plan, and we'll send reminders as your trip gets closer." : "We've emailed you a link to your plan."} Your day-by-day plan continues below.</p>
         <button
           onClick={() => { if (typeof document !== 'undefined') { const el = document.getElementById('day-by-day'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}
           className="mt-4 text-sm tracking-wide uppercase hover:opacity-70 transition-opacity"
@@ -193,6 +211,13 @@ function EmailCapture({ answers, pinnedDays, days }) {
         <div className="text-xs tracking-[0.3em] uppercase mb-3" style={{ fontFamily: 'Helvetica, Arial, sans-serif', color: '#9a7b2e' }}>Keep this plan</div>
         <h3 className="text-2xl md:text-3xl text-stone-900 mb-2" style={{ fontFamily: 'Georgia, serif' }}>Email me this plan</h3>
         <p className="text-stone-600 mb-5 leading-relaxed">We'll email you a link to this plan, so you can open it on any device and share it with whoever you're travelling with.</p>
+        <label className="mb-4 flex items-start gap-3 cursor-pointer select-none">
+          <input type="checkbox" checked={reminders} onChange={e => setReminders(e.target.checked)}
+            className="mt-[3px] h-5 w-5 shrink-0 cursor-pointer" style={{ accentColor: '#9a7b2e' }} />
+          <span className="text-[15px] text-stone-700 leading-snug">
+            Also email me reminders for this trip: when to book dining, Lightning Lane, and final checks before you fly. Unsubscribe any time.
+          </span>
+        </label>
         <div className="flex flex-col sm:flex-row gap-3">
           <input
             type="email"
@@ -221,7 +246,9 @@ function EmailCapture({ answers, pinnedDays, days }) {
           >
             Continue without saving
           </button>
-          <p className="mt-3 text-sm text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>No spam. Just useful reminders for this trip.</p>
+          <p className="mt-3 text-sm text-stone-500" style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}>
+            We only use your email for what you choose here. <a href="/privacy" className="underline underline-offset-2 hover:text-stone-700">Privacy</a>
+          </p>
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@ const PAGES = [
   { path: "/what-to-pack", priority: 0.7 },
   { path: "/about", priority: 0.5 },
   { path: "/contact", priority: 0.4 },
+  { path: "/privacy", priority: 0.3 },
 ];
 
 export default function sitemap() {
