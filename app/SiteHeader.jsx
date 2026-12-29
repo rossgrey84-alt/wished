@@ -1,22 +1,19 @@
 "use client";
 import Link from "next/link";
+import WishLockup from "./WishLockup";
 
 export default function SiteHeader({ active }) {
   const links = [
     { href: "/", label: "Planner" },
     { href: "/guides", label: "Guides" },
     { href: "/about", label: "About" },
+    { href: "/contact", label: "Contact" },
   ];
   return (
     <header className="mb-12">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
-        <Link href="/" style={{ textDecoration: "none" }}>
-          <div
-            className="text-sm tracking-[0.25em] uppercase"
-            style={{ fontFamily: "Georgia, serif", fontStyle: "italic", fontWeight: 500, color: "#9a7b2e" }}
-          >
-            Wished
-          </div>
+        <Link href="/" style={{ textDecoration: "none" }} aria-label="Wished home">
+          <WishLockup height={28} className="h-6 md:h-7 w-auto" />
         </Link>
         <nav className="flex items-center gap-5 flex-wrap">
           {links.map((l) => (
