@@ -254,6 +254,7 @@ export default function DisneyPlanner() {
     waterParkInterest: null,
     waterParkCount: null,
     waterParkOpen: null,
+    freeDays: null, // 'spread' | 'after': where days without park tickets go (only asked when there are some)
   });
 
   const totalSteps = 11;
@@ -347,7 +348,7 @@ export default function DisneyPlanner() {
     lightning: null, dining: null,
     hopper: null, evenings: null,
     arrival: null, restDays: null, restDayType: null,
-    waterParkInterest: null, waterParkCount: null, waterParkOpen: null,
+    waterParkInterest: null, waterParkCount: null, waterParkOpen: null, freeDays: null,
   }); };
 
   const canAdvance = () => {
@@ -355,7 +356,7 @@ export default function DisneyPlanner() {
       case 0: return true;
       case 1: return answers.dates.start && answers.dates.end && answers.arrival !== null;
       case 2: return (answers.party.adults + answers.party.teens + answers.party.kids + answers.party.under3) > 0;
-      case 3: return answers.days !== null;
+      case 3: return answers.days !== null && (answers.days >= tripSpan(answers) - 1 || !!answers.freeDays);
       case 4: return answers.intensity !== null;
       case 5: return answers.rhythm !== null;
       case 6: return answers.property !== null && (
@@ -440,7 +441,7 @@ export default function DisneyPlanner() {
           {step === 0 && <Intro onStart={next} />}
           {step === 1 && <DatesStep dates={answers.dates} arrival={answers.arrival} onRange={setDateRange} onArrival={v => update('arrival', v)} />}
           {step === 2 && <PartyStep party={answers.party} onChange={(k,v) => updateNested('party', k, v)} />}
-          {step === 3 && <DaysStep value={answers.days} max={tripSpan(answers)} onChange={v => update('days', v)} />}
+          {step === 3 && <DaysStep value={answers.days} max={tripSpan(answers)} onChange={v => update('days', v)} freeDays={answers.freeDays} onFreeDays={v => update('freeDays', v)} />}
           {step === 4 && <IntensityStep value={answers.intensity} onChange={v => update('intensity', v)} />}
           {step === 5 && <RhythmStep value={answers.rhythm} onChange={v => update('rhythm', v)} />}
           {step === 6 && <PropertyStep property={answers.property} resort={answers.resort} transport={answers.offPropertyTransport} onProperty={v => update('property', v)} onResort={v => update('resort', v)} onTransport={v => update('offPropertyTransport', v)} />}
@@ -858,8 +859,9 @@ function Counter({ label, sub, value, onChange }) {
   );
 }
 
-function DaysStep({ value, onChange, max = 21 }) {
+function DaysStep({ value, onChange, max = 21, freeDays = null, onFreeDays = () => {} }) {
   const days = typeof value === 'number' ? value : 5;
+  const otherDays = Math.max(0, max - 1 - days); // days before the flight without theme park tickets
   return (
     <div>
       <StepHeader icon={Clock} eyebrow="Question 3" title="How many days in the parks?" sub="Not your full trip — just the days you'll have park tickets for." />
@@ -874,6 +876,18 @@ function DaysStep({ value, onChange, max = 21 }) {
           We've set this from your dates and left the last day free for travelling home. Add it back if you'll have park tickets then too.
         </p>
       </div>
+      {otherDays > 0 && (
+        <div className="mt-8">
+          <div className="text-stone-900 text-lg mb-1" style={{ fontFamily: 'Georgia, serif' }}>
+            That leaves {otherDays} {otherDays === 1 ? 'day' : 'days'} without theme park tickets. Where do you want {otherDays === 1 ? 'it' : 'them'}?
+          </div>
+          <p className="text-sm text-stone-500 mb-4">Any rest or water park days you choose later come out of these.</p>
+          <div className="space-y-3">
+            <SelectCard selected={freeDays === 'spread'} onClick={() => onFreeDays('spread')} title="Spread through the trip" sub="Breathers between park days: the pool, the shops, a day off." />
+            <SelectCard selected={freeDays === 'after'} onClick={() => onFreeDays('after')} title="Together at the end" sub="Disney first, then Universal, the coast or the pool." />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1384,6 +1398,9 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
             </div>
           ))}
         </div>
+        {parkDayNote(answers, days) && (
+          <p className="mt-4 text-sm text-stone-600 leading-relaxed max-w-2xl" style={{ fontFamily: 'Georgia, serif' }}>{parkDayNote(answers, days)}</p>
+        )}
       </div>
 
       {(() => {
@@ -1617,7 +1634,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                     </div>
 
                     {/* Change controls */}
-                    <div className="mt-6 no-print">
+                    {d.park !== 'Free day' && <div className="mt-6 no-print">
                       <div className="flex items-center gap-5">
                         <button
                           onClick={() => setEditingDay(editingDay === i ? null : i)}
@@ -1667,7 +1684,7 @@ function Output({ answers, onReset, pinnedDays, setPinnedDays, editingDay, setEd
                           )}
                         </div>
                       )}
-                    </div>
+                    </div>}
                   </div>
                 )}
               </div>
@@ -1889,7 +1906,110 @@ function keepMKOffArrivalDay(sequence, a, pinnedDays = {}) {
   }
 }
 
+// How the trip splits up. P = the park days the family asked for. Rest days, water parks and a
+// late-arrival travel day come on top of P, up to the day before the flight (or the flight day
+// itself if they asked for a park day then). Whatever's left are free days. When P fills the
+// trip, which is the default, this is exactly the old plan: no free days, nothing moves.
+function planShape(a) {
+  const span = tripSpan(a);
+  const P = typeof a.days === 'number' ? a.days : 4;
+  const hasDates = !!(a.dates && a.dates.start && a.dates.end);
+  const avail = P >= span ? span : span - 1;
+  if (!hasDates || P >= span - 1) return { P, L: P, free: 0, avail };
+  let L = Math.max(2, P);
+  while (L < avail && allocateParks({ ...a, days: L }).filter(isParkName).length < P) L++;
+  return { P, L, free: avail - L, avail };
+}
+
+// Where the free days sit among the plan days. 'after' keeps them together at the end; 'spread'
+// slots them between park days, never between arrival and the first full day, and away from rest
+// and water park days where it can. Returns the order as a list of block indices and nulls (free).
+function freeDayOrder(a, shape) {
+  const { L, free } = shape;
+  const blocks = Array.from({ length: L }, (_, i) => i);
+  if (!free) return blocks;
+  if (a.freeDays !== 'spread' || L < 3) return [...blocks, ...Array(free).fill(null)];
+  const alloc = allocateParks({ ...a, days: L });
+  const special = (i) => i >= 0 && i < L && (alloc[i] === 'Rest day' || alloc[i] === 'Water park');
+  // gap k sits before block k (k = 2..L-1); gap L is after the last block day
+  const gaps = [];
+  for (let k = 2; k <= L; k++) gaps.push(k);
+  const ok = (k) => !special(k - 1) && !special(k);
+  const counts = {};
+  for (let j = 0; j < free; j++) {
+    const target = Math.min(L, Math.max(2, Math.round(((j + 1) * L) / (free + 1))));
+    // the least-used gap, preferring ones not next to a rest or water park day, then nearest the target
+    const pick = [...gaps].sort((x, y) =>
+      ((counts[x] || 0) - (counts[y] || 0)) || ((ok(x) ? 0 : 1) - (ok(y) ? 0 : 1)) || (Math.abs(x - target) - Math.abs(y - target)))[0];
+    counts[pick] = (counts[pick] || 0) + 1;
+  }
+  const order = [];
+  for (let k = 0; k < L; k++) {
+    for (let c = 0; c < (counts[k] || 0); c++) order.push(null);
+    order.push(k);
+  }
+  for (let c = 0; c < (counts[L] || 0); c++) order.push(null);
+  return order;
+}
+
+function freeDayEntry(date) {
+  return {
+    park: 'Free day',
+    date,
+    crowd: null,
+    llmp: null,
+    flag: null,
+    rationale: {
+      headline: "A day without Disney park tickets, so it's yours to fill.",
+      morning: "Universal, the coast or a slow morning by the pool. Whatever you'd like, the plan doesn't need this day.",
+      afternoon: "Staying local? Disney Springs is free to visit and free to park.",
+      evening: "Keep it easy if there's a park day tomorrow.",
+    },
+  };
+}
+
 function generateStubDays(a, pinnedDays = {}) {
+  const shape = planShape(a);
+  if (!shape.free) {
+    const days = generateBlock({ ...a, days: shape.L }, pinnedDays);
+    days._shape = { ...shape, parks: days.filter(d => isParkName(d.park)).length, travel: days.filter(d => d.park === 'Travel day').length, rest: days.filter(d => d.park === 'Rest day').length, water: days.filter(d => d.park === 'Water park').length };
+    return days;
+  }
+  const order = freeDayOrder(a, shape);
+  const start = parseISODate(a.dates.start);
+  const dateAt = (m) => { const d = new Date(start); d.setDate(d.getDate() + m); return d; };
+  const blockDates = [];
+  const blockPins = {};
+  order.forEach((b, m) => {
+    if (b === null) return;
+    blockDates[b] = dateKey(dateAt(m));
+    if (pinnedDays && pinnedDays[m] !== undefined) blockPins[b] = pinnedDays[m];
+  });
+  const block = generateBlock({ ...a, days: shape.L, _planDates: blockDates }, blockPins);
+  const merged = order.map((b, m) => (b === null ? freeDayEntry(dateAt(m)) : block[b]));
+  merged._waterParks = block._waterParks || null;
+  merged._shape = { ...shape, parks: block.filter(d => isParkName(d.park)).length, travel: block.filter(d => d.park === 'Travel day').length, rest: block.filter(d => d.park === 'Rest day').length, water: block.filter(d => d.park === 'Water park').length };
+  return merged;
+}
+
+// One line when the plan holds fewer park days than the family asked for, saying why.
+function parkDayNote(a, days) {
+  const sh = days && days._shape;
+  if (!sh || sh.parks >= sh.P) return null;
+  const parts = [];
+  if (sh.travel) parts.push('a travel day when you land');
+  if (sh.rest) parts.push(sh.rest === 1 ? 'a rest day' : `${sh.rest} rest days`);
+  if (sh.water) parts.push(sh.water === 1 ? 'a water park day' : `${sh.water} water park days`);
+  if (!parts.length) return null;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  if (sh.P >= sh.avail) {
+    const before = sh.P >= tripSpan(a) ? 'including your flight home' : 'before your flight';
+    return `There are ${sh.avail} days ${before}. With ${list}, that leaves room for ${sh.parks} park days.`;
+  }
+  return `You asked for ${sh.P} park days. With ${list} before your flight, there's room for ${sh.parks}.`;
+}
+
+function generateBlock(a, pinnedDays = {}) {
   const allocation = allocateParks(a, pinnedDays);
   const sequence = sequenceParks(allocation, a, pinnedDays);
   keepMKOffArrivalDay(sequence, a, pinnedDays); // first-timers: MK earns a full day, not a half-day arrival
@@ -1900,7 +2020,7 @@ function generateStubDays(a, pinnedDays = {}) {
     const count = (visitCounts[park] || 0) + 1;
     visitCounts[park] = count;
     const isRepeatVisit = count > 1;
-    const date = getDateForDay(a.dates.start, i);
+    const date = planDate(a, i);
     const crowd = date ? estimateCrowd(date, park) : null;
     const isParkDay = ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'].includes(park);
     // Arrival day = day 0. No Lightning Lane Multi Pass recommendation on arrival day —
@@ -1957,7 +2077,7 @@ function isDepartureDay(a, dayIndex, totalDays) {
   const start = a && a.dates && a.dates.start;
   const end = a && a.dates && a.dates.end;
   if (!start || !end) return true; // no dates: keep the old assumption
-  const d = getDateForDay(start, dayIndex);
+  const d = planDate(a, dayIndex);
   return !!d && dateKey(d) >= end;
 }
 
@@ -1984,6 +2104,14 @@ function flyHomeText(a) {
   }
   return { am: 'Check out', mid: 'Disney Springs or the pool', eve: 'Airport',
     body: `Check out, then keep the day light: the pool, Disney Springs or a last look around. ${flights}` };
+}
+
+// The date of plan day i. A plan with free days spread through it carries its own list of dates
+// (a._planDates); otherwise the days run back to back from arrival.
+function planDate(a, i) {
+  const list = a && a._planDates;
+  if (list && list[i]) return new Date(list[i]);
+  return getDateForDay(a && a.dates && a.dates.start, i);
 }
 
 function getDateForDay(startStr, dayIndex) {
@@ -2293,11 +2421,7 @@ function sequenceParks(allocation, a, pinnedDays = {}) {
 
 function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDays = {}) {
   const numDays = allocation.length;
-  const dates = Array.from({ length: numDays }, (_, i) => {
-    const d = new Date(startDate);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
+  const dates = Array.from({ length: numDays }, (_, i) => planDate(a, i) || (() => { const d = new Date(startDate); d.setDate(d.getDate() + i); return d; })());
   const sensitivity = {
     'Magic Kingdom': 2, 'Hollywood Studios': 2, 'EPCOT': 1.2, 'Animal Kingdom': 1.5,
     'Rest day': 0, 'Travel day': 0, 'Water park': 0,
@@ -3103,6 +3227,7 @@ function dayTone(park) {
     'Animal Kingdom':    { edge: '#7f9f73', ink: '#405a38', closed: '#f5f9f3', open: '#edf4ea' },
     'Water park':        { edge: '#6aa6a0', ink: '#2f5c57', closed: '#f3f9f8', open: '#e9f4f3' },
     'Rest day':          { edge: '#c9a94e', ink: '#6b5420', closed: '#fbf8f0', open: '#f6f0e1' },
+    'Free day':          { edge: '#b9ad94', ink: '#57534e', closed: '#faf8f3', open: '#f4f0e7' },
   }[park];
   return t || { edge: '#bdb5a6', ink: '#44403c', closed: 'rgba(250,250,249,0.6)', open: 'rgba(245,245,244,0.8)' };
 }
@@ -3133,6 +3258,9 @@ function daySlots(day, a, idx, total) {
 
   if (p === 'Travel day') {
     return { am: { label: 'Travel', kind: 'travel' }, mid: { label: 'Arrive & check in', kind: 'travel' }, eve: { label: onProperty ? 'Resort dinner' : 'Settle in', kind: 'free' }, ll: false, note: null };
+  }
+  if (p === 'Free day') {
+    return { am: { label: 'Your day', kind: 'free' }, mid: { label: 'Pool or out', kind: 'free' }, eve: { label: 'Easy evening', kind: 'free' }, ll: false, note: null };
   }
   if (p === 'Rest day') {
     const t = a.restDayType;
@@ -3194,6 +3322,7 @@ function llDayRef(d, days) {
 }
 
 function dayLabel(park, a) {
+  if (park === 'Free day') return 'Free Day';
   if (park === 'Rest day') {
     const t = (a && a.restDayType) || 'full';
     if (t === 'morning') return 'Recovery Day';                // rest morning, optional evening park
@@ -3286,6 +3415,8 @@ function tripShape(a, days) {
   const parkDays = days.filter(d => isParkName(d.park)).length;
   const cards = [];
   cards.push({ label: 'Park days', value: String(parkDays) });
+  const freeCount = days.filter(d => d.park === 'Free day').length;
+  if (freeCount) cards.push({ label: 'Free days', value: a.freeDays === 'spread' ? `${freeCount}, spread out` : `${freeCount}, at the end` });
   cards.push({ label: 'Pace', value: a.intensity === 'all' ? 'High energy' : a.intensity === 'calm' ? 'Relaxed' : 'Balanced' });
   cards.push({ label: 'Lightning Lane', value: a.lightning === 'always' ? 'Every park day' : a.lightning === 'none' ? 'Not buying' : a.lightning === 'smart' ? 'Where it counts' : "We'll advise" });
   cards.push({ label: 'Dining', value: a.dining === 'full' ? 'Sit-down most days' : a.dining === 'qs' ? 'Quick-service' : a.dining === 'mix' ? 'A few standouts' : "We'll advise" });
@@ -3521,6 +3652,7 @@ function generateDayPriority(d, dayIndex, totalDays, a) {
   const lateStart = rhythmNow === 'late';
 
   if (park === 'Travel day') return "Settle in. The trip starts properly tomorrow — rest tonight.";
+  if (park === 'Free day') return "No Disney park today. Use it however suits you, or not at all.";
   if (park === 'Rest day') return "Protect energy. This day is what stops the trip falling apart later — don't be tempted to sneak in a park.";
   if (park === 'Water park') return "Switch off. Different pace, no rush — this is the day that recharges everyone for the back half.";
 
@@ -3561,6 +3693,7 @@ function generateDayPriority(d, dayIndex, totalDays, a) {
 function generateDayTip(d, dayIndex, a) {
   const park = d.park;
   if (park === 'Travel day') return "Set up My Disney Experience tonight and link your tickets — don't do it in the queue tomorrow.";
+  if (park === 'Free day') return "Universal and Epic Universe need their own tickets. Your Disney Magic Ticket doesn't cover them.";
   if (park === 'Rest day') return "Disney Springs is free to enter and a good low-effort outing if the resort feels too quiet.";
 
   const lateStart = resolveRhythm(a) === 'late';
