@@ -9,6 +9,7 @@ const PAGES = [
   { path: "/split-your-day", priority: 0.7 },
   { path: "/what-to-pack", priority: 0.7 },
   { path: "/about", priority: 0.5 },
+  { path: "/contact", priority: 0.4 },
 ];
 
 export default function sitemap() {
