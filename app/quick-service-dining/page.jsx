@@ -1,5 +1,25 @@
-"use client";
 import { GuideLayout, Section, Tip } from "../GuideLayout";
+
+export const metadata = {
+  title: "Best quick-service food at Disney World",
+  description: "A park-by-park list of the quick-service meals worth planning around at Disney World, and how to spend dining plan credits so you're not wasting them.",
+  alternates: { canonical: "/quick-service-dining" },
+  openGraph: {
+    type: "article",
+    siteName: "Wished",
+    locale: "en_GB",
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "Wished" }],
+    url: "/quick-service-dining",
+    title: "Best quick-service food at Disney World",
+    description: "A park-by-park list of the quick-service meals worth planning around at Disney World, and how to spend dining plan credits so you're not wasting them.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/opengraph-image.png"],
+    title: "Best quick-service food at Disney World",
+    description: "A park-by-park list of the quick-service meals worth planning around at Disney World, and how to spend dining plan credits so you're not wasting them.",
+  },
+};
 
 export default function QuickServiceDiningPage() {
   return (
@@ -20,7 +40,7 @@ export default function QuickServiceDiningPage() {
           Second, <strong>spend your credits where they're worth the most.</strong> A quick-service
           credit is fixed-value — it's the same credit whether you spend it on an $11 burger or a $29
           entrée — so burning one on the cheap thing is money straight down the drain. Put your meal
-          credits on the priciest plates (Be Our Guest breakfast, the bigger Galaxy's Edge dishes,
+          credits on the priciest plates (the bigger Galaxy's Edge dishes,
           Polite Pig at the Springs) and pay cash for the burgers. Save snack credits for the
           treats where the cash price stings most — the Pongu Lumpia, Dole Whips, a Citrus Swirl, a
           Gideon's cookie — not a bottle of water.
@@ -41,10 +61,6 @@ export default function QuickServiceDiningPage() {
           <li>
             <strong>Columbia Harbour House</strong> (Liberty Square) — seafood, salads and chicken,
             all indoors in air conditioning. The best quality-and-value in the park.
-          </li>
-          <li>
-            <strong>Be Our Guest, breakfast</strong> (Fantasyland) — at around $29 an entrée, the best
-            return on a fixed-value quick-service credit anywhere in the park.
           </li>
           <li>
             <strong>Pecos Bill Tall Tale Inn</strong> (Frontierland) — loaded nachos and rice bowls,
