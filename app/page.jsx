@@ -1,5 +1,6 @@
 "use client";
 import WishLockup from './WishLockup';
+import { CLOSURES } from './closures';
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown, Heart, Sunrise, Sun, Moon, Pause, Play } from 'lucide-react';
 import posthog from 'posthog-js';
@@ -612,7 +613,7 @@ function buildTryView(fam) {
       ? { main: `Back to ${where} from 1pm`, sub: 'Lunch, the pool and a proper rest' }
       : ll.length
         ? { main: `Multi Pass: ${andList(ll.map(shortRide))}`, sub: 'Booking lunch? 11am beats the rush' }
-        : { main: 'Haunted Mansion, Pirates and the People Mover', sub: 'Booking lunch? 11am beats the rush' },
+        : { main: andList(openRides(['Haunted Mansion', 'Pirates of the Caribbean', 'the People Mover'], day.date).map(shortRide)), sub: 'Booking lunch? 11am beats the rush' },
     evening: eve && eve !== 'Magic Kingdom'
       ? { main: `${eve} from 5pm`, sub: eve === 'EPCOT' ? "Frozen Ever After or Remy's, then the nighttime show" : 'Rides as the queues drop, then the nighttime show' }
       : { main: 'Happily Ever After fireworks', sub: 'Claim a spot on the hub grass 60 to 90 minutes early' },
@@ -1700,6 +1701,7 @@ function PrintDayByDay({ answers, days, pinnedDays }) {
               </div>
             </div>
             {r.headline && <div style={{ fontSize: '12.5px', fontStyle: 'italic', lineHeight: 1.35, color: '#51475e', margin: '4px 0 7px' }}>{r.headline}</div>}
+            {d.plan && d.plan.closures && d.plan.closures.length > 0 && <div style={{ ...PRINT_SANS, fontSize: '10.5px', color: '#5d4c31', margin: '0 0 6px' }}><strong>Closed today:</strong> {d.plan.closures.map(c => closureLine(c)).join('. ')}.</div>}
             {slots.length > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${slots.length}, 1fr)`, columnGap: '16px' }}>
                 {slots.map(([lab, t]) => (
@@ -2113,6 +2115,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
             ))}
           </span>
         </div>
+        <p className="text-[12px] text-stone-500 leading-relaxed mb-4 max-w-2xl">{CROWD_BASIS} Tap a day to see what's behind its forecast.</p>
 
         {(changes.length > 0 || notice) && (
           <div className="mb-4 rounded-xl px-4 py-3.5 no-print" style={{ background: '#fbf6ea', border: '1px solid #e7d6b3' }} aria-live="polite">
@@ -2216,6 +2219,11 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                       <span className="text-xs tracking-[0.15em] uppercase not-italic mr-2" style={{ fontFamily: 'var(--font-wished)', color: '#90652d' }}>Today</span>
                       {priority}
                     </div>
+                    {d.plan && d.plan.closures && d.plan.closures.length > 0 && (
+                      <div className="mb-5 px-4 py-3 rounded-lg text-sm leading-relaxed" style={{ background: '#fbf3e4', border: '1px solid #ead8b5', color: '#5d4c31' }}>
+                        <span className="font-bold">Closed today:</span> {d.plan.closures.map(c => closureLine(c)).join('. ')}. The plan above already works around {d.plan.closures.length > 1 ? 'these' : 'this'}.
+                      </div>
+                    )}
                     {d.crowdNote && crowdWord && (
                       <p className="mb-5 text-sm text-stone-600 leading-relaxed"><span className="font-bold text-stone-700">{crowdWord} crowds:</span> {d.crowdNote}.</p>
                     )}
@@ -2379,10 +2387,11 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
       {(() => {
         const epcotCount = days.filter(d => d.park === 'EPCOT' || (d.rationale && d.rationale.eveningPark === 'EPCOT')).length;
         if (!(epcotCount >= 3 && answers.property === 'on' && isResortSkyliner(answers.resort))) return null;
+        const skyOut = days.find(d => d.date && transportClosed('Skyliner', d.date));
         return (
           <div className="mb-12 border-l-2 pl-4 max-w-2xl" style={{ borderColor: '#d8d1c2' }}>
             <div className="text-[11px] tracking-[0.15em] uppercase text-stone-500 mb-1" style={{ fontFamily: 'var(--font-wished)' }}>Why EPCOT appears often</div>
-            <p className="text-stone-700 leading-relaxed">Because you're staying at {answers.resort}, EPCOT is a low-friction evening park via the Skyliner. We're using it for relaxed evenings rather than loading every day with a full park push — it's a feature of where you're staying, not the planner overusing one park.</p>
+            <p className="text-stone-700 leading-relaxed">Because you're staying at {answers.resort}, EPCOT is a low-friction evening park via the Skyliner. We're using it for relaxed evenings rather than loading every day with a full park push — it's a feature of where you're staying, not the planner overusing one park.{skyOut ? ` The Skyliner is closed for maintenance for part of your stay, so on those days the plan uses Disney's free buses instead.` : ''}</p>
           </div>
         );
       })()}
@@ -2947,12 +2956,47 @@ function easterSunday(year) {
 }
 function shiftDate(d, n) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
 
+// The usual level for each part of the year, outside named holidays. Calibrated to recorded
+// average posted waits across the four parks (Thrill Data): March and the Christmas weeks are
+// the busiest, late August and September the quietest, and summer is now only moderate.
+// Weekdays matter much less than the season (about a minute either way), so they barely move it.
+const SEASON = [
+  // [month 0-11, from day, to day, level, note for quieter spells]
+  [0, 4, 18, 4.5, null],
+  [0, 19, 31, 3.5, 'Late January is one of the quieter spells of the year'],
+  [1, 1, 29, 5, null],
+  [2, 1, 6, 6, null],
+  [2, 7, 31, 6.5, null],
+  [3, 1, 19, 6.5, null],
+  [3, 20, 30, 5, null],
+  [4, 1, 31, 4.5, null],
+  [5, 1, 10, 5.5, null],
+  [5, 11, 30, 4.5, null],
+  [6, 1, 31, 4.5, null],
+  [7, 1, 9, 4, null],
+  [7, 10, 31, 2.5, "US schools are back, so late August is one of the quietest times of year"],
+  [8, 1, 30, 2, 'September is usually the quietest month of the year'],
+  [9, 1, 31, 4.5, null],
+  [10, 1, 30, 4.5, null],
+  [11, 1, 17, 5.5, null],
+  [11, 18, 31, 9, null],
+];
+function seasonBase(date) {
+  const m = date.getMonth(), d = date.getDate();
+  const row = SEASON.find(([mm, from, to]) => mm === m && d >= from && d <= to);
+  return row ? { level: row[3], note: row[4] } : { level: 5, note: null };
+}
+
+// Busy periods for a year, from rules (so every year works): US public holidays, school breaks,
+// Easter, Marathon Weekend, Thanksgiving, Christmas, UK October half term.
 const CROWD_PERIODS = {};
 function crowdPeriods(year) {
   if (CROWD_PERIODS[year]) return CROWD_PERIODS[year];
   const P = [];
   const add = (from, to, level, note) => P.push({ from: dateKey(from), to: dateKey(to), level, note });
   add(new Date(year, 0, 1), new Date(year, 0, 3), 9, 'New Year holidays');
+  const marathonSun = nthWeekday(year, 0, 0, 2);
+  add(shiftDate(marathonSun, -4), marathonSun, 7, 'runDisney Marathon Weekend, which brings thousands of runners and their families');
   const mlk = nthWeekday(year, 0, 1, 3);
   add(shiftDate(mlk, -2), mlk, 7, 'Martin Luther King Jr. Day weekend, a US public holiday');
   const pres = nthWeekday(year, 1, 1, 3);
@@ -2962,58 +3006,72 @@ function crowdPeriods(year) {
   add(shiftDate(easter, -8), shiftDate(easter, 1), 9, 'Easter week');
   const memorial = lastWeekday(year, 4, 1);
   add(shiftDate(memorial, -2), memorial, 7, 'Memorial Day weekend, a US public holiday');
-  add(new Date(year, 5, 13), new Date(year, 7, 9), 7, 'US school summer holidays');
-  add(new Date(year, 6, 3), new Date(year, 6, 5), 9, 'Fourth of July, a US public holiday');
+  add(new Date(year, 5, 1), new Date(year, 5, 10), 5.5, 'the start of US summer holidays');
+  add(new Date(year, 6, 3), new Date(year, 6, 5), 8, 'Fourth of July, a US public holiday');
   const labor = nthWeekday(year, 8, 1, 1);
-  add(shiftDate(labor, -2), labor, 6, 'Labor Day weekend, a US public holiday');
+  add(shiftDate(labor, -2), labor, 5, 'Labor Day weekend, a US public holiday');
   const columbus = nthWeekday(year, 9, 1, 2);
-  add(shiftDate(columbus, -3), columbus, 7, "Columbus Day / Indigenous Peoples' Day weekend, a US holiday");
+  add(shiftDate(columbus, -3), columbus, 6.5, "Columbus Day / Indigenous Peoples' Day weekend, a US holiday");
   const ukHalfTerm = lastWeekday(year, 9, 1);
-  add(shiftDate(ukHalfTerm, -2), shiftDate(ukHalfTerm, 6), 6, 'UK October half term');
+  add(shiftDate(ukHalfTerm, -2), shiftDate(ukHalfTerm, 6), 5.5, 'UK October half term');
   const jersey = nthWeekday(year, 10, 4, 1);
   add(shiftDate(jersey, -5), shiftDate(jersey, 3), 6, '"Jersey Week", when New Jersey schools close');
   add(new Date(year, 10, 11), new Date(year, 10, 11), 6, 'Veterans Day, a US public holiday');
   const thanks = nthWeekday(year, 10, 4, 4);
   add(shiftDate(thanks, -5), shiftDate(thanks, 3), 9, 'Thanksgiving week, a US holiday');
-  add(new Date(year, 11, 18), new Date(year, 11, 31), 10, 'Christmas and New Year');
+  add(new Date(year, 11, 18), new Date(year, 11, 25), 9, 'the run-up to Christmas');
+  add(new Date(year, 11, 26), new Date(year, 11, 31), 10, 'the week between Christmas and New Year, the busiest of the year');
   CROWD_PERIODS[year] = P;
   return P;
 }
 
-// Typical demand outside the busy periods above, by month and part of the month.
-function seasonBase(date) {
-  const m = date.getMonth(), d = date.getDate();
-  if (m === 0) return 4;
-  if (m === 1) return 5;
-  if (m === 2) return 6;
-  if (m === 3) return d >= 20 ? 5 : 6;
-  if (m === 4) return 5;
-  if (m === 5) return 6;
-  if (m === 6) return 8;
-  if (m === 7) return d <= 9 ? 7 : 4;
-  if (m === 8) return 3;
-  if (m === 9) return 5;
-  if (m === 10) return 5;
-  return 6;
-}
+// What every crowd forecast is based on, shown with the plan.
+const CROWD_BASIS = "Crowd forecasts come from recorded average wait times at each park in recent years (Thrill Data), adjusted for US public holidays, school breaks, runDisney weekends, festivals and party nights. They show how busy a day is likely to be compared with the rest of the year, not exact waits.";
 
-// { level, note } for a park on a date. The note names the holiday or event that makes it busy.
+// { level, note } for a park on a date. The note names the holiday, event or season behind it.
 function crowdInfo(date, park) {
   if (!date || !isParkName(park)) return { level: null, note: null };
   const key = dateKey(date);
   const dow = date.getDay();
   const hit = crowdPeriods(date.getFullYear()).filter(p => key >= p.from && key <= p.to)
     .sort((x, y) => y.level - x.level)[0];
-  let level;
-  if (hit) level = hit.level + (dow === 6 ? 1 : 0);
-  else level = seasonBase(date) + ({ 0: 1, 1: 0, 2: -1, 3: -1, 4: -1, 5: 0, 6: 2 }[dow]);
-  if (park === 'Magic Kingdom' && (dow === 6 || dow === 0)) level += 1;
-  if (park === 'Hollywood Studios' && dow >= 2 && dow <= 4) level += 1;
-  if (park === 'EPCOT' && (dow === 5 || dow === 6) && epcotFestival(date)) level += 1;
-  // Party nights: Magic Kingdom closes to day guests at 6pm, so day crowds there are lighter.
-  if (park === 'Magic Kingdom' && isPartyNight(date)) level -= 1;
-  return { level: Math.max(1, Math.min(10, level)), note: hit ? hit.note : null };
+  const base = seasonBase(date);
+  let level = Math.max(base.level, hit ? hit.level : 0);
+  let note = hit && hit.level >= base.level ? hit.note : base.note;
+  level += ({ 0: 0, 1: 0, 2: 0, 3: -0.3, 4: -0.3, 5: 0, 6: 0.5 })[dow];
+  if (park === 'Magic Kingdom' && dow === 1) level += 0.5;   // Mondays run busiest at Magic Kingdom
+  if (park === 'Magic Kingdom' && dow === 5) level -= 0.5;   // Fridays quietest
+  if (park === 'EPCOT' && (dow === 5 || dow === 6) && epcotFestival(date)) level += 0.5;
+  // Party nights and early closings: Magic Kingdom shuts to day guests early, so days are lighter.
+  if (park === 'Magic Kingdom' && (isPartyNight(date) || earlyCloseOn(park, date))) {
+    level -= 1;
+    if (!hit) note = isPartyNight(date) ? 'a party night: the park closes to day guests at 6pm, which keeps day crowds lighter' : `the park closes early today (${earlyCloseOn(park, date).time}), which keeps crowds lighter`;
+  }
+  const final = Math.max(1, Math.min(10, Math.round(level)));
+  // A quiet-season reason only makes sense on a day forecast as quieter.
+  if (note && note === base.note && final > 3) note = null;
+  return { level: final, note };
 }
+
+// ---- Closures (app/closures.js) ----
+function closureLine(c, withDates = false) {
+  const fmt = (k) => parseISODate(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const when = !withDates ? '' : c.from === c.to ? `On ${fmt(c.from)}, ` : c.to ? `From ${fmt(c.from)} to ${fmt(c.to)}, ` : `From ${fmt(c.from)}, `;
+  const subject = c.kind === 'early-close' ? c.park : c.kind === 'transport' ? `the ${c.name}` : `${c.name} (${c.park})`;
+  const verb = c.kind === 'early-close' ? '' : 'is ';
+  const text = `${subject} ${verb}${c.note}`;
+  return when ? when + text : text.charAt(0).toUpperCase() + text.slice(1);
+}
+function closuresOn(date) {
+  if (!date) return [];
+  const key = dateKey(date);
+  return CLOSURES.filter(c => key >= c.from && (c.to === null || key <= c.to));
+}
+function isRideClosed(name, date) { return closuresOn(date).some(c => c.kind === 'ride' && c.name === name); }
+function earlyCloseOn(park, date) { return closuresOn(date).find(c => c.kind === 'early-close' && c.park === park) || null; }
+function transportClosed(name, date) { return closuresOn(date).find(c => c.kind === 'transport' && c.name === name) || null; }
+// Ride names the plan can use on a date: anything closed is left out.
+function openRides(names, date) { return names.filter(n => n && !isRideClosed(n, date)); }
 
 function estimateCrowd(date, park) {
   return crowdInfo(date, park).level;
@@ -3418,7 +3476,7 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
 // Magic Kingdom closes to day guests at 6pm on a party night, so keep extra MK days off them.
 function eventPenalty(park, date) {
   if (park !== 'Magic Kingdom' || !date) return 0;
-  return isPartyNight(date) ? 6 : 0;
+  return isPartyNight(date) || earlyCloseOn(park, date) ? 6 : 0;
 }
 
 function softPenalty(park, dayIdx, numDays, a, hasYoungKids) {
@@ -3518,9 +3576,11 @@ function dayPlan(park, i, n, a, date, llmp, visitNumber, sequence = []) {
     party: { adults: p.adults || 0, teens: p.teens || 0, kids: p.kids || 0, under3: p.under3 || 0 },
     resort: onProperty ? a.resort : null, transport: onProperty ? null : a.offPropertyTransport,
     start: null, earlyEntry: false, midday: null, evening: null, until: null, partyNight: null, rope: null,
+    date, closures: [], closesEarly: null,
   };
   if (!isParkName(park)) return plan;
   plan.partyNight = park === 'Magic Kingdom' ? partyKind(date) : null;
+  plan.closesEarly = earlyCloseOn(park, date);
   const shortArrival = plan.isArrival && (arrival === 'midday' || arrival === 'evening');
   if (shortArrival) {
     plan.start = arrival;                                  // 'midday' | 'evening' arrival visit
@@ -3536,7 +3596,7 @@ function dayPlan(park, i, n, a, date, llmp, visitNumber, sequence = []) {
   if (!plan.isArrival && !plan.isDeparture) {
     if (rhythm === 'split') {
       plan.midday = onProperty ? 'resort' : a.offPropertyTransport === 'rental' ? 'hotel' : 'park';
-      if (hopper) plan.evening = ['EPCOT', 'Magic Kingdom', 'Hollywood Studios'].find(c => c !== park);
+      if (hopper) plan.evening = ['EPCOT', 'Magic Kingdom', 'Hollywood Studios'].find(c => c !== park && !earlyCloseOn(c, date));
       else plan.evening = park === 'Animal Kingdom' ? null : park; // no hopper: back to the same park
     } else if (rhythm === 'morning') {
       plan.midday = 'leave';
@@ -3546,14 +3606,25 @@ function dayPlan(park, i, n, a, date, llmp, visitNumber, sequence = []) {
       if (plan.repeat && hopper && visitNumber !== 3) plan.evening = pickEveningHopTarget(park, plan.resort);
     }
   }
+  // A park that closes early today has no evening: hop elsewhere if you can, otherwise the evening is free.
+  if (plan.evening && earlyCloseOn(plan.evening, date)) {
+    plan.evening = plan.evening !== park && hopper ? ['EPCOT', 'Hollywood Studios', 'Magic Kingdom'].find(c => c !== park && !earlyCloseOn(c, date)) || null : null;
+  }
   if (plan.evening) {
     plan.until = plan.earlyEvenings ? '8pm'
       : plan.evening === 'Magic Kingdom' && partyKind(date) ? '6pm'
       : plan.evening === 'Animal Kingdom' ? 'ak-close' : 'close';
   }
   if ((plan.start === 'early' || plan.start === 'checkout') && !plan.repeat) {
-    plan.rope = ropeDropPlan(park, a.intensity, plan.earlyEntry);
+    plan.rope = ropeDropPlan(park, a.intensity, plan.earlyEntry, date);
   }
+  // What's closed that touches this day: rides in today's parks, the Skyliner if it's how you'd
+  // travel, and early closings.
+  const parksToday = [park, plan.evening].filter(Boolean);
+  plan.closures = closuresOn(date).filter(c =>
+    (c.kind === 'ride' && parksToday.includes(c.park)) ||
+    (c.kind === 'early-close' && c.park === park) ||
+    (c.kind === 'transport' && c.name === 'Skyliner' && onProperty && isResortSkyliner(a.resort) && parksToday.some(pk => /skyliner/.test(getResortTransport(a.resort, pk) || ''))));
   return plan;
 }
 
@@ -3590,8 +3661,8 @@ const ROPE_DROP = {
 };
 
 // { early: rides for the Early Entry half hour, open: rides for the regular opening, earlyEntry }
-function ropeDropPlan(park, intensity, earlyEntry) {
-  const base = ROPE_DROP[park] || [];
+function ropeDropPlan(park, intensity, earlyEntry, date = null) {
+  const base = (ROPE_DROP[park] || []).filter(r => !isRideClosed(r.name, date));
   const list = filterByThrill(base, intensity);
   const src = list.length ? list : base;
   if (earlyEntry) {
@@ -3610,6 +3681,7 @@ function transportLine(plan) {
     if (isResortWalkable(plan.resort, park)) return `You can walk to ${park} from ${plan.resort}: leave about 20 minutes before ${before}.`;
     const t = getResortTransport(plan.resort, park);
     if (t === 'monorail-walk' || t === 'monorail-bus') return `Monorail to ${park} from ${plan.resort}: it starts running about an hour before ${before}, so take one of the first.`;
+    if ((t === 'skyliner' || t === 'walk-skyliner') && transportClosed('Skyliner', plan.date)) return `The Skyliner is closed for maintenance today, so take Disney's free bus from ${plan.resort} to ${park}: buses start about an hour before ${before}, so take one of the first.`;
     if (t === 'skyliner' || t === 'walk-skyliner') return `Skyliner from ${plan.resort}: it starts about an hour before ${before}, so join the line early.`;
     if (t === 'boat') return `Boat from ${plan.resort} to ${park}: the first boats run about an hour before ${before}.`;
     return `Bus to ${park} from ${plan.resort}: buses start about an hour before ${before}, so take one of the first.`;
@@ -3750,8 +3822,9 @@ function buildMorning(plan) {
   if (plan.start === 'evening') return "Travel and check in. Get to the resort, drop bags, eat early.";
   if (plan.start === 'midday') return "Travel. Land, get to the resort, drop bags as fast as you can.";
   if (plan.start === 'lunch') return "Get to the park around lunch. Don't try to do too much.";
-  const llTargets = plan.ll ? getLLTargets(park, plan.intensity) : [];
-  const single = plan.singlePassOk ? getSinglePassPick(park, plan.intensity) : null;
+  const llTargets = plan.ll ? openRides(getLLTargets(park, plan.intensity), plan.date) : [];
+  const singlePick = plan.singlePassOk ? getSinglePassPick(park, plan.intensity) : null;
+  const single = singlePick && !isRideClosed(singlePick, plan.date) ? singlePick : null;
   if (plan.repeat) {
     const llLine = llTargets.length
       ? ` Save Multi Pass for ${llTargets.slice(0, 2).map(h).join(' and ')}.${single ? ` ${h(single)} needs a Single Pass if it's a must-do.` : ''}${riderSwitchLine([...llTargets.slice(0, 2), single].filter(Boolean), plan)}`
@@ -3770,7 +3843,7 @@ function buildMorning(plan) {
     return `${lateLead}Second time here — you know the layout now, so head for whatever you ran out of time for. A calmer start than the first visit.${llLine}`;
   }
   if (plan.start === 'late') {
-    const picks = getLLTargets(park, plan.intensity).slice(0, 2);
+    const picks = openRides(getLLTargets(park, plan.intensity), plan.date).slice(0, 2);
     if (plan.ll) return `Late start today — arrive around 11am. Skip rope drop and use Multi Pass for ${picks.map(h).join(' and ') || 'the headliners'}.${riderSwitchLine(picks, plan)}`;
     return `Late start today — arrive around 11am and skip rope drop. Ride ${picks.map(h).join(' and ') || 'the headliners'} in the last two hours, when standby queues fall.${riderSwitchLine(picks, plan)}`;
   }
@@ -3826,18 +3899,18 @@ function buildAfternoon(plan, cool) {
     if (park === 'Animal Kingdom') return "Animal Kingdom is the easiest park to leave early. Head back for the pool, or stay for the trails you haven't done.";
   }
   if (plan.repeat) {
-    if (park === 'Magic Kingdom') return "Afternoon is for the corners you skipped: the People Mover, Pirates and Jungle Cruise, and a slower wander through the lands you rushed first time.";
+    if (park === 'Magic Kingdom') return `Afternoon is for the corners you skipped: ${andList(openRides(['the People Mover', 'Pirates of the Caribbean', 'Jungle Cruise'], plan.date))}, and a slower wander through the lands you rushed first time.`;
     if (park === 'EPCOT') return "Work the World Showcase pavilions you didn't reach last time — and on this visit, actually sit down to eat in one.";
     if (park === 'Hollywood Studios') return "Re-ride your favourites as the afternoon lines settle, and catch a show you missed — Indiana Jones or the Frozen sing-along.";
     if (park === 'Animal Kingdom') return "A slower afternoon: the animal trails you didn't reach, at the park's own unhurried pace.";
   }
   if (plan.isArrival) {
-    if (park === 'Magic Kingdom') return "Hit the lower-demand rides: Haunted Mansion, Pirates, the People Mover.";
+    if (park === 'Magic Kingdom') return `Hit the lower-demand rides: ${andList(openRides(['Haunted Mansion', 'Pirates of the Caribbean', 'the People Mover'], plan.date))}.`;
     if (park === 'EPCOT') return "Afternoon is World Showcase time. Walk it counter-clockwise from Mexico.";
     if (park === 'Hollywood Studios') return "Toy Story Land and Galaxy's Edge on standby, at whatever pace suits the first day.";
     return "Animal trails in the afternoon — Maharajah Jungle Trek and Gorilla Falls.";
   }
-  if (park === 'Magic Kingdom') return plan.ll ? "Use the rest of your Multi Pass slots mid-afternoon. If you're booking a sit-down lunch, 11am beats the midday rush." : "Hit the lower-demand rides: Haunted Mansion, Pirates, the People Mover. If you're booking a sit-down lunch, 11am beats the midday rush.";
+  if (park === 'Magic Kingdom') return plan.ll ? "Use the rest of your Multi Pass slots mid-afternoon. If you're booking a sit-down lunch, 11am beats the midday rush." : `Hit the lower-demand rides: ${andList(openRides(['Haunted Mansion', 'Pirates of the Caribbean', 'the People Mover'], plan.date))}. If you're booking a sit-down lunch, 11am beats the midday rush.`;
   if (park === 'EPCOT') return "Afternoon is World Showcase time. Walk it counter-clockwise from Mexico.";
   if (park === 'Hollywood Studios') {
     if (gentle) return plan.ll ? "Galaxy's Edge in the afternoon. Use remaining Multi Pass slots on Toy Story Mania or Alien Swirling Saucers." : "Galaxy's Edge in the afternoon. It's as much a place to walk round as a set of rides, so it suits the hottest hours.";
@@ -3858,6 +3931,7 @@ function buildEvening(plan) {
   if (plan.isArrival) return "Dinner at the resort or somewhere off-park. Early to bed.";
   if (plan.isDeparture) return "";
   if (!plan.evening) {
+    if (plan.closesEarly) return `${park} closes early today, at ${plan.closesEarly.time}, so there's no evening here: dinner at the resort or Disney Springs instead.`;
     if (plan.midday === 'leave') return 'A free evening: dinner near your hotel, or Disney Springs if you want to be out.';
     if (plan.rhythm === 'split' && park === 'Animal Kingdom') return "Animal Kingdom closes early, so the evening is yours: dinner at the resort or Disney Springs.";
     return '';
@@ -3866,7 +3940,7 @@ function buildEvening(plan) {
   if (ev !== park) {
     // Evening in a different park (Park Hopper).
     if (plan.rhythm === 'split') {
-      const mkRides = plan.intensity === 'calm' ? "Peter Pan's Flight, Haunted Mansion and Pirates of the Caribbean"
+      const mkRides = plan.intensity === 'calm' ? andList(openRides(["Peter Pan's Flight", 'Haunted Mansion', 'Pirates of the Caribbean'], plan.date))
         : plan.intensity === 'family' ? `${h('Big Thunder Mountain')}, ${h('Seven Dwarfs Mine Train')} and Peter Pan's Flight`
         : `${h('Seven Dwarfs Mine Train')}, ${h('Space Mountain')} and ${h('Big Thunder Mountain')}`;
       const reason = by8 ? {
@@ -4256,6 +4330,13 @@ function holidayStyle(a, days) {
 // contradicts the trip-shape card or the recommendation.
 function watchOuts(a, days) {
   const out = [];
+  // Known closures that touch this trip come first: the plan works around them, but families
+  // should know.
+  const seen = new Map();
+  days.forEach(d => (d.plan && d.plan.closures || []).forEach(c => seen.set(`${c.kind}|${c.name || c.park}|${c.from}`, c)));
+  if (seen.size) {
+    out.push({ title: 'Closures during your trip', body: `${[...seen.values()].map(c => closureLine(c, true)).join('. ')}. Your plan already works around ${seen.size > 1 ? 'these' : 'this'}. Disney can close rides at short notice too, so check the My Disney Experience app the week before you fly.` });
+  }
   const p = a.party || {};
   const under3 = (p.under3 || 0) > 0;
   const youngKids = under3 || (p.kids || 0) > 0;
@@ -4550,6 +4631,8 @@ function generateDayPriority(d, dayIndex, totalDays, a) {
   if (plan.isArrival) return "Ease in. Don't try to win the trip on day one — get your bearings and save the energy.";
   if (plan.isDeparture) return "Loose ends. Hit the one or two things you missed, then go out on a high.";
 
+  if (plan.closesEarly) return `Short day: ${park} closes at ${plan.closesEarly.time} today, so put the rides you care about first and save the evening for the resort.`;
+
   // Late-start days: never tell someone who's chosen a lie-in to rope drop
   if (plan.start === 'late') {
     const by8 = plan.until === '8pm';
@@ -4678,6 +4761,7 @@ function generateTips(a) {
   } else {
     tips.push({ title: 'Keep modifying your Lightning Lane to a better ride', body: "Once you've booked a Multi Pass slot you can keep changing it. Book the easiest available ride just to start the clock, then modify it upward as better times appear. Refresh through the day. That's how people pick up Peter Pan's Flight or Slinky Dog Dash in the afternoon. (Seven Dwarfs, TRON, Guardians, Rise of the Resistance and Flight of Passage aren't in Multi Pass: they're Single Pass only.)" });
   }
+  tips.push({ title: 'Check for closures the week before you fly', body: "Your plan already allows for every closure Disney has announced for your dates. Rides can still close at short notice, so look at the My Disney Experience app the week before you go and swap a day if anything you care about is down." });
   tips.push({ title: 'Your on-ride photos are already in the app', body: "On-ride and character photos sync to My Disney Experience automatically. Memory Maker comes with adult Magic Tickets, so they're free to download. Without it, you can view them in the app but pay to download. Always check there before buying prints at a kiosk." });
   const season = weatherSeason(a.dates && a.dates.start ? parseISODate(a.dates.start) : null);
   if (season === 'cool') tips.push({ title: 'Pack a layer for the evenings', body: "Days from November to March are usually mild, but evenings and early mornings can feel chilly, especially from December to February. A light jumper or fleece for the fireworks saves buying one in the park." });
