@@ -2731,6 +2731,7 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
   const { sequence, changes } = applySwitches(base, pinnedDays, a);
   const mkBump = allocation._mkBump || { bumped: false };
   const visitCounts = {};
+  const fullVisits = {}; // visits on full days: arrival and flying-home days don't count
   const built = sequence.map((park, i) => {
     const count = (visitCounts[park] || 0) + 1;
     visitCounts[park] = count;
@@ -2741,10 +2742,16 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     const isArrivalDay = i === 0;
     const isFlightHomeDay = isDepartureDay(a, i, sequence.length);
     let llmp = null;
+    let llRepeat = false;
     if (isParkDay && !isArrivalDay && !isFlightHomeDay) {
+      fullVisits[park] = (fullVisits[park] || 0) + 1;
       if (a.lightning === 'always') llmp = true;
       else if (a.lightning === 'none') llmp = false;
-      else llmp = shouldBuyLL({ park, crowd: info.level || 5 }, a);
+      else {
+        llmp = shouldBuyLL({ park, crowd: info.level || 5 }, a);
+        // Only on the first full day at each park: by a repeat visit you've done the headliners.
+        if (llmp && fullVisits[park] > 1) { llmp = false; llRepeat = true; }
+      }
     }
     let flag = detectFlag(park, i, sequence.length, a, date);
     if (mkBump.bumped && mkBump.day === i) flag = mkBump.reason;
@@ -2755,6 +2762,7 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
       crowd: info.level,
       crowdNote: info.note,
       llmp,
+      llRepeat,
       plan,
       rationale: generateRationale(plan, a, date),
       flag,
@@ -3142,20 +3150,28 @@ function allocateParks(a) {
   } else {
     parkSequence = [...priority];
     const remaining = parkDayCount - 4;
-    const cap = Math.ceil(parkDayCount / 4); // e.g. 12 park days: three of each, not four Magic Kingdoms
+    // Repeats go round the parks evenly: each extra day goes to the park with the fewest visits so
+    // far, ties broken by what suits this family. On a trip of up to two weeks Magic Kingdom stops
+    // at three days, so a 14-day trip is three or four of each park, not four Magic Kingdoms.
+    const cap = Math.ceil(parkDayCount / 4);
+    const mkCap = numDays <= 14 ? Math.min(3, cap) : cap;
     const repeatOrder = hasYoungKids
-      ? ['Magic Kingdom', 'EPCOT', 'Magic Kingdom', 'Hollywood Studios', 'Animal Kingdom', 'EPCOT']
+      ? ['Magic Kingdom', 'EPCOT', 'Animal Kingdom', 'Hollywood Studios']
       : allCoasters
-        ? ['Hollywood Studios', 'Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Magic Kingdom', 'Animal Kingdom']
-        : ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Magic Kingdom', 'Animal Kingdom', 'EPCOT'];
+        ? ['Hollywood Studios', 'Magic Kingdom', 'EPCOT', 'Animal Kingdom']
+        : calmOnly
+          ? ['EPCOT', 'Magic Kingdom', 'Animal Kingdom', 'Hollywood Studios']
+          : ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'];
     const visits = {};
     parkSequence.forEach(pk => { visits[pk] = (visits[pk] || 0) + 1; });
-    for (let i = 0, added = 0; added < remaining && i < remaining * repeatOrder.length; i++) {
-      const pk = repeatOrder[i % repeatOrder.length];
-      if ((visits[pk] || 0) >= cap) continue;
+    for (let added = 0; added < remaining; added++) {
+      const capOf = (pk) => pk === 'Magic Kingdom' ? mkCap : cap;
+      const open = repeatOrder.filter(pk => (visits[pk] || 0) < capOf(pk));
+      const pool = open.length ? open : repeatOrder;
+      const fewest = Math.min(...pool.map(pk => visits[pk] || 0));
+      const pk = pool.find(x => (visits[x] || 0) === fewest);
       visits[pk] = (visits[pk] || 0) + 1;
       parkSequence.push(pk);
-      added++;
     }
   }
   const allocation = [];
@@ -3294,6 +3310,7 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
   // but if MK's crowd on that day is extreme (a holiday spike), bump it and record why.
   const mkBumpInfo = { bumped: false, reason: null, day: null };
   const isFirstTimer = a.experience !== 'returning';
+  let mkAnchorIdx = -1;
   if (isFirstTimer && allocation.filter(p => p === 'Magic Kingdom').length > 0) {
     // Determine the first FULL day. Day 0 is only a "full day" if they arrive in the morning
     // with no travel day. An evening/midday arrival, or a night-arrival travel day, means
@@ -3322,6 +3339,7 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
       // first MK day isn't possible); that exclusion is a hard constraint and stays.
       sequence[firstFullDay] = 'Magic Kingdom';
       used.add(firstFullDay);
+      mkAnchorIdx = firstFullDay;
     }
   }
   allocation._mkBump = mkBumpInfo;
@@ -3399,6 +3417,13 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
   for (let i = 0; i < numDays; i++) {
     if (!sequence[i]) sequence[i] = allocation[i] || 'Magic Kingdom';
   }
+  // The scoring above places one park at a time on its quietest days, which can bunch a park's
+  // visits together (Magic Kingdom on days 2, 4, 6 and 8 with the other parks pushed to week two).
+  // Rebalance by swapping park days to trade a little crowd score for a better spread.
+  const fixed = new Set([...Object.keys(pinnedDays), ...Object.keys(locked)].map(Number));
+  if (mkAnchorIdx >= 0) fixed.add(mkAnchorIdx);
+  if (sequence[0] === 'Travel day') fixed.add(0);
+  spreadParkVisits(sequence, dates, a, hasYoungKids, fixed, sensitivity);
   const arrivalNow = a.arrival || 'morning';
   // No water park on arrival day or the first two full days unless the family put it there.
   // When a family switches a day, the water park they moved is placed last and takes whatever
@@ -3471,6 +3496,67 @@ function crowdOptimisedSequence(allocation, startDate, a, hasYoungKids, pinnedDa
     }
   }
   return sequence;
+}
+
+// How good a park order is, lower is better: the crowd score the placement above uses, plus a cost
+// for visiting the same park again too soon and for repeating a park before every park has had its
+// first visit. Arrival day is a partial day, so a visit then doesn't count towards either.
+const THEME_PARKS = ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'];
+function sequenceCost(seq, dates, a, hasYoungKids, sensitivity, dayScore = null) {
+  const n = seq.length;
+  let cost = 0;
+  for (let i = 0; i < n; i++) {
+    const park = seq[i];
+    if (!THEME_PARKS.includes(park)) continue;
+    cost += dayScore ? dayScore[i][park] : (estimateCrowd(dates[i], park) || 0) * (sensitivity[park] || 0) + softPenalty(park, i, n, a, hasYoungKids) + eventPenalty(park, dates[i]);
+  }
+  const visits = {};
+  for (let i = 1; i < n; i++) if (THEME_PARKS.includes(seq[i])) (visits[seq[i]] = visits[seq[i]] || []).push(i);
+  for (const park of Object.keys(visits)) {
+    const v = visits[park];
+    const target = Math.min(4, (n - 1) / v.length);
+    for (let k = 1; k < v.length; k++) {
+      const gap = v[k] - v[k - 1];
+      if (gap === 1) cost += 25;
+      cost += 4 * Math.max(0, target - gap) ** 2;
+    }
+  }
+  const seen = new Set(); let repeats = 0;
+  for (let i = 1; i < n; i++) {
+    const park = seq[i];
+    if (!THEME_PARKS.includes(park)) continue;
+    if (seen.has(park)) repeats++;
+    else { cost += 10 * repeats; seen.add(park); }
+  }
+  return cost;
+}
+
+// Swap movable park days while it lowers the cost. Pinned, locked (water park, rest day), travel
+// and first Magic Kingdom days stay put. Deterministic: same answers, same plan.
+function spreadParkVisits(seq, dates, a, hasYoungKids, fixed, sensitivity) {
+  const movable = [];
+  for (let i = 0; i < seq.length; i++) if (!fixed.has(i) && THEME_PARKS.includes(seq[i])) movable.push(i);
+  // Each park's score on each day doesn't change while we swap, so work it out once.
+  const dayScore = seq.map((_, i) => Object.fromEntries(THEME_PARKS.map(park => [park,
+    (estimateCrowd(dates[i], park) || 0) * (sensitivity[park] || 0) + softPenalty(park, i, seq.length, a, hasYoungKids) + eventPenalty(park, dates[i])])));
+  let cost = sequenceCost(seq, dates, a, hasYoungKids, sensitivity, dayScore);
+  for (let pass = 0; pass < 60; pass++) {
+    let best = null;
+    for (let x = 0; x < movable.length; x++) {
+      for (let y = x + 1; y < movable.length; y++) {
+        const i = movable[x], j = movable[y];
+        if (seq[i] === seq[j]) continue;
+        [seq[i], seq[j]] = [seq[j], seq[i]];
+        const c = sequenceCost(seq, dates, a, hasYoungKids, sensitivity, dayScore);
+        [seq[i], seq[j]] = [seq[j], seq[i]];
+        if (c < cost - 0.01 && (!best || c < best.c)) best = { i, j, c };
+      }
+    }
+    if (!best) break;
+    [seq[best.i], seq[best.j]] = [seq[best.j], seq[best.i]];
+    cost = best.c;
+  }
+  return seq;
 }
 
 // Magic Kingdom closes to day guests at 6pm on a party night, so keep extra MK days off them.
@@ -4466,7 +4552,11 @@ function generateStrategy(a, days) {
   } else if (llDays.length === 0) {
     out.push({
       decision: "Don't buy Lightning Lane this trip.",
-      why: "Your week is quiet enough that an early start covers the big rides — keep the money.",
+      why: parkDays.some(d => d.llRepeat)
+        ? "You've got more than one day at each park, so you'll ride the big ones without it. Keep the money."
+        : resolveRhythm(a) === 'late'
+          ? "Your week is quiet enough that the last two hours cover the big rides. Keep the money."
+          : "Your week is quiet enough that an early start covers the big rides. Keep the money.",
     });
   } else if (a.lightning === 'always') {
     const heavy = llDays.filter(d => (d.crowd || 0) >= 6);
@@ -4481,11 +4571,16 @@ function generateStrategy(a, days) {
     const skipDays = parkDays.filter(d => !llDays.includes(d)); // park days only: rest and water park days never needed it
     const skipList = skipDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
     const most = llDays.length >= Math.ceil(parkDays.length * 0.7);
+    const repeats = parkDays.some(d => d.llRepeat);
+    const freeWay = resolveRhythm(a) === 'late' ? 'the last two hours get' : 'an early start gets';
     out.push({
-      decision: most ? "Buy Lightning Lane on most park days, not all." : "Buy Lightning Lane only on the days that earn it.",
-      why: most
-        ? "Your dates are busy, so it pays for itself on most days. Skip it on the shorter or quieter days listed."
-        : "It's worth it on your busiest days. On the others, an early start gets you the same rides for free.",
+      decision: repeats ? "Buy Lightning Lane on your first day at each busy park."
+        : most ? "Buy Lightning Lane on most park days, not all." : "Buy Lightning Lane only on the days that earn it.",
+      why: repeats
+        ? `That's when it earns its keep. By your second visit you've done the headliners, and ${freeWay} you the rest for free.`
+        : most
+          ? "Your dates are busy, so it pays for itself on most days. Skip it on the shorter or quieter days listed."
+          : `It's worth it on your busiest days. On the others, ${freeWay} you the same rides for free.`,
       buyList,
       skipList,
     });
