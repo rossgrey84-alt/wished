@@ -13,5 +13,16 @@ const nextConfig = {
       },
     ];
   },
+  // Short addresses for social videos, where there is no clickable link. Each one lands on the
+  // homepage tagged with its source, so PostHog can tell those visitors apart from people who type
+  // getwished.com. Temporary redirects, so the destination can change later.
+  async redirects() {
+    const tiktok = "/?utm_source=tiktok&utm_medium=social&utm_campaign=video";
+    return ["/tiktok", "/TikTok", "/Tiktok", "/TIKTOK"].map((source) => ({
+      source,
+      destination: tiktok,
+      permanent: false,
+    }));
+  },
 };
 module.exports = nextConfig;
