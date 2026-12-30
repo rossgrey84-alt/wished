@@ -1001,25 +1001,6 @@ function Intro({ onStart, onStartWith = null }) {
         </div>
       </section>
 
-      <section className="mt-16 grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8 items-center rounded-[20px] p-6 md:p-8" aria-labelledby="hp-value"
-        style={{ border: '1px solid #e6dce6', background: 'linear-gradient(115deg,#fff9e9,#eee9f4)' }}>
-        <div>
-          <span aria-hidden="true" className="inline-block mb-2"><WishStar size={24} color="#b38338" /></span>
-          <h2 id="hp-value" className={h2} style={{ fontFamily: 'var(--font-display)', color: HP.ink }}>The Disney World trip you won&rsquo;t second-guess.</h2>
-          <p className="mt-4 text-[16px] leading-[1.7]" style={{ color: '#645b70' }}>No one-size-fits-all itineraries. No expensive mistakes you only spot too late. No more evenings lost to forums and spreadsheets, just a plan built around your family, from people who have worked out what actually matters.</p>
-        </div>
-        <div className="rounded-2xl p-5 md:p-6" style={{ background: '#fffdfa', border: '1px solid #e5dce8' }}>
-          <h3 className="text-[22px] font-semibold mb-3" style={{ fontFamily: 'var(--font-display)', color: HP.ink }}>What you get</h3>
-          <ul className="grid gap-2.5">
-            {['A park order that actually works', 'Built-in rest days', 'Lightning Lane guidance', 'A full day-by-day plan', 'The non-obvious local tips'].map(item => (
-              <li key={item} className="flex gap-2.5 items-baseline text-[15px] font-bold leading-normal" style={{ color: HP.plum }}>
-                <span aria-hidden="true" className="shrink-0 translate-y-[2px]"><WishStar size={12} color="#aa7730" /></span>{item}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
       <section className="mt-16" aria-labelledby="hp-fit">
         <div className="text-center max-w-[720px] mx-auto mb-6">
           <p className={`${kicker} mb-2`} style={{ color: HP.goldText }}>Who this is for</p>
