@@ -1577,7 +1577,7 @@ function PrintBeforeYouGo({ answers, days }) {
               {s.why && <div style={{ ...body, marginLeft: '14px' }}>{s.why}</div>}
               {s.buyList && (
                 <div style={{ ...body, marginLeft: '14px', marginTop: '2px' }}>
-                  <strong style={{ color: '#29233d', fontWeight: 600 }}>Buy Lightning Lane on:</strong> {s.buyList.join(', ')}.
+                  <strong style={{ color: '#29233d', fontWeight: 600 }}>Buy Multi Pass on:</strong> {s.buyList.join(', ')}.
                   {s.skipList && s.skipList.length > 0 && <> <strong style={{ color: '#29233d', fontWeight: 600 }}>Skip it on:</strong> {s.skipList.join(', ')}.</>}
                 </div>
               )}
@@ -1639,7 +1639,7 @@ function PrintDayByDay({ answers, days, pinnedDays }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' }}>
                 <span style={{ ...PRINT_SANS, fontSize: '10px', letterSpacing: '1.5px', textTransform: 'uppercase', color: '#746b80' }}>Day {i + 1} · {printFmtDay(d.date)}</span>
-                <span style={{ fontSize: '17px', fontWeight: 'bold', color: tone.ink }}>{dayLabel(d.park, answers)}</span>
+                <span style={{ fontSize: '17px', fontWeight: 'bold', color: tone.ink }}>{dayTitle(d, answers)}</span>
               </div>
               <div style={{ ...PRINT_SANS, display: 'flex', gap: '10px', alignItems: 'center', fontSize: '10px', color: '#635d70', whiteSpace: 'nowrap' }}>
                 {crowd && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><span style={{ width: '7px', height: '7px', borderRadius: '9px', background: crowd[0], display: 'inline-block' }} />{crowd[1]} crowds</span>}
@@ -1649,6 +1649,8 @@ function PrintDayByDay({ answers, days, pinnedDays }) {
             </div>
             {r.headline && <div style={{ fontSize: '12.5px', fontStyle: 'italic', lineHeight: 1.35, color: '#51475e', margin: '4px 0 7px' }}>{r.headline}</div>}
             {d.plan && d.plan.closures && d.plan.closures.length > 0 && <div style={{ ...PRINT_SANS, fontSize: '10.5px', color: '#5d4c31', margin: '0 0 6px' }}><strong>Closed today:</strong> {d.plan.closures.map(c => closureLine(c)).join('. ')}.</div>}
+            {d.plan && d.plan.lastChance && d.plan.lastChance.length > 0 && <div style={{ ...PRINT_SANS, fontSize: '10.5px', color: '#5d4c31', margin: '0 0 6px' }}><strong>Last chance:</strong> {d.plan.lastChance.map(c => lastChanceLine(c)).join(' ')}</div>}
+            {d.plan && d.plan.reopened && d.plan.reopened.length > 0 && <div style={{ ...PRINT_SANS, fontSize: '10.5px', color: '#5d4c31', margin: '0 0 6px' }}><strong>Open again:</strong> {d.plan.reopened.map(c => reopenedLine(c)).join(' ')}</div>}
             {slots.length > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${slots.length}, 1fr)`, columnGap: '16px' }}>
                 {slots.map(([lab, t]) => (
@@ -1731,7 +1733,7 @@ function PrintableOnePagePlan({ answers, days }) {
                 <span style={{ fontSize: '13px', fontWeight: 'bold' }}>Day {i + 1}</span>
                 <span style={{ fontSize: '8.5px', color: '#a99fae', fontFamily: 'var(--font-wished)' }}>{fmtDay(d.date)}</span>
               </div>
-              <div style={{ fontSize: '13px', color: parkInk(d.park), fontWeight: 'bold', margin: '5px 0 6px', lineHeight: 1.1 }}>{dayLabel(d.park, answers)}</div>
+              <div style={{ fontSize: '13px', color: parkInk(d.park), fontWeight: 'bold', margin: '5px 0 6px', lineHeight: 1.1 }}>{dayTitle(d, answers)}</div>
               <div style={{ fontSize: '10.5px', lineHeight: 1.55, color: '#51475e', fontFamily: 'var(--font-wished)', flex: 1 }}>
                 <div style={{ marginBottom: '2px' }}><span style={{ color: '#90652d', fontWeight: 'bold' }}>AM</span> {s.am.label}</div>
                 <div style={{ marginBottom: '2px' }}><span style={{ color: '#90652d', fontWeight: 'bold' }}>MID</span> {s.mid.label}</div>
@@ -2049,7 +2051,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                 <button
                   onClick={() => toggleDay(i)}
                   aria-expanded={isOpen}
-                  aria-label={`Day ${i + 1}${d.date ? `, ${d.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}` : ''}, ${dayLabel(d.park, answers)}${crowdWord ? `, ${crowdWord.toLowerCase()} crowd forecast` : ''}${d.llmp === true ? ', Lightning Lane recommended' : ''}`}
+                  aria-label={`Day ${i + 1}${d.date ? `, ${d.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}` : ''}, ${dayTitle(d, answers)}${crowdWord ? `, ${crowdWord.toLowerCase()} crowd forecast` : ''}${d.llmp === true ? ', Lightning Lane recommended' : ''}`}
                   className="w-full text-left px-4 py-3.5 md:px-5 md:py-4 hover:bg-stone-100/50 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -2073,7 +2075,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                       </div>
                       {/* line 2: park */}
                       <div className="text-[19px] md:text-2xl font-bold leading-tight" style={{ fontFamily: 'var(--font-wished)', color: tone.ink }}>
-                        {dayLabel(d.park, answers)}
+                        {dayTitle(d, answers)}
                       </div>
                       {/* line 3: what kind of day it is */}
                       <p className="text-[13.5px] text-stone-600 leading-snug mt-0.5">{dayFocus(d, i, days.length, answers)}</p>
@@ -2157,13 +2159,21 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                       </div>
                     )}
                     <div className="text-stone-600 leading-snug mb-6 border-t border-stone-200 pt-5" style={{ fontFamily: 'var(--font-wished)' }}>
-                      <span className="text-xs tracking-[0.15em] uppercase not-italic mr-2" style={{ fontFamily: 'var(--font-wished)', color: '#90652d' }}>Today</span>
+                      <span className="text-xs tracking-[0.15em] uppercase not-italic mr-2" style={{ fontFamily: 'var(--font-wished)', color: '#90652d' }}>Day strategy</span>
                       {priority}
                     </div>
                     {d.plan && d.plan.closures && d.plan.closures.length > 0 && (
                       <div className="mb-5 px-4 py-3 rounded-lg text-sm leading-relaxed" style={{ background: '#fbf3e4', border: '1px solid #ead8b5', color: '#5d4c31' }}>
                         <span className="font-bold">Closed today:</span> {d.plan.closures.map(c => closureLine(c)).join('. ')}. The plan above already works around {d.plan.closures.length > 1 ? 'these' : 'this'}.
                       </div>
+                    )}
+                    {d.plan && d.plan.lastChance && d.plan.lastChance.length > 0 && (
+                      <div className="mb-5 px-4 py-3 rounded-lg text-sm leading-relaxed" style={{ background: '#f7f1e2', border: '1px solid #e2cf9f', color: '#5d4c31' }}>
+                        <span className="font-bold">Last chance:</span> {d.plan.lastChance.map(c => lastChanceLine(c)).join(' ')}
+                      </div>
+                    )}
+                    {d.plan && d.plan.reopened && d.plan.reopened.length > 0 && (
+                      <p className="mb-5 text-sm text-stone-600 leading-relaxed"><span className="font-bold text-stone-700">Open again:</span> {d.plan.reopened.map(c => reopenedLine(c)).join(' ')}</p>
                     )}
                     {d.crowdNote && crowdWord && (
                       <p className="mb-5 text-sm text-stone-600 leading-relaxed"><span className="font-bold text-stone-700">{crowdWord} crowds:</span> {d.crowdNote}.</p>
@@ -2245,7 +2255,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
         </div>
         {answers.lightning !== 'none' && (
           <p className="mt-4 text-sm text-stone-500 leading-relaxed max-w-2xl" style={{ fontFamily: 'var(--font-wished)' }}>
-            New to Lightning Lane? <span className="text-stone-600">Multi Pass</span> books ride-skips through the day; <span className="text-stone-600">Single Pass</span> is a paid extra for the biggest headliners. <a href="/lightning-lane" className="underline decoration-stone-300 underline-offset-2 hover:text-stone-900" style={{ color: '#90652d' }}>Read the Lightning Lane guide →</a>
+            New to Lightning Lane? <span className="text-stone-600">Multi Pass</span> books ride-skips through the day. <span className="text-stone-600">Single Pass</span> is a separate, optional purchase for a few of the biggest headliners. Neither is needed to ride: every ride has a standby queue. <a href="/lightning-lane" className="underline decoration-stone-300 underline-offset-2 hover:text-stone-900" style={{ color: '#90652d' }}>Read the Lightning Lane guide →</a>
           </p>
         )}
       </div>
@@ -2282,7 +2292,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                       {s.buyList && (
                         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                           <div>
-                            <div className="text-[13px] font-bold text-stone-500 mb-1">Buy Lightning Lane on</div>
+                            <div className="text-[13px] font-bold text-stone-500 mb-1">Buy Multi Pass on</div>
                             <ul className="space-y-0.5">
                               {s.buyList.map((x, j) => <li key={j} className="text-[14.5px] text-stone-800">{x}</li>)}
                             </ul>
@@ -2603,7 +2613,7 @@ function generateStubDays(a, pinnedDays = {}, base = null) {
     const ok = Array.isArray(base) && base.length === shape.L && base.every(isPlanDayName);
     const days = generateBlock({ ...a, days: shape.L }, pinnedDays, ok ? base : null);
     days._shape = summary(days);
-    return days;
+    return markClosureWindows(days);
   }
   const order = freeDayOrder(a, shape);
   const start = parseISODate(a.dates.start);
@@ -2627,7 +2637,7 @@ function generateStubDays(a, pinnedDays = {}, base = null) {
   merged._shape = summary(block);
   merged._base = order.map((b) => (b === null ? 'Free day' : block._base[b]));
   merged._changes = block._changes.map(c => ({ ...c, day: toMerged[c.day] }));
-  return merged;
+  return markClosureWindows(merged);
 }
 
 const PLAN_DAY_NAMES = ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom', 'Water park', 'Rest day', 'Travel day'];
@@ -2724,13 +2734,14 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
   const { sequence, changes } = applySwitches(base, pinnedDays, a);
   const mkBump = allocation._mkBump || { bumped: false };
   const fullVisits = {}; // visits on full days: arrival and flying-home days don't count
+  const firstVisitNo = {}; // the day number of each park's first full visit
   // Every full park day's crowd forecast, so each day's "why this day" can be checked against
   // the family's other days at the same park.
   const fullDayLevels = sequence.map((park, i) => {
     const date = planDate(a, i);
     const arrivalPartial = i === 0 && (a.arrival === 'midday' || a.arrival === 'evening');
     const lastDay = date && a.dates && a.dates.end && dateKey(date) === a.dates.end;
-    return isParkName(park) && date && !arrivalPartial && !lastDay ? { i, park, level: crowdInfo(date, park).level, day: i + 1 } : null;
+    return isParkName(park) && date && !arrivalPartial && !lastDay ? { i, park, level: crowdInfo(date, park).level, day: tripDayNo(a, date, i) } : null;
   }).filter(Boolean);
   const built = sequence.map((park, i) => {
     // Which visit this is, counting full days only: an evening on arrival day doesn't make the
@@ -2746,6 +2757,7 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     let llRepeat = false;
     if (isParkDay && !isArrivalDay && !isFlightHomeDay) {
       fullVisits[park] = (fullVisits[park] || 0) + 1;
+      if (fullVisits[park] === 1) firstVisitNo[park] = tripDayNo(a, date, i);
       if (a.lightning === 'always') llmp = true;
       else if (a.lightning === 'none') llmp = false;
       else {
@@ -2761,6 +2773,8 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     if (changes.some(c => c.day === i && c.chosen)) plan.chosen = true;
     else if (changes.some(c => c.day === i)) plan.moved = true;
     plan.sameParkDays = fullDayLevels.filter(x => x.park === park && x.i !== i);
+    plan.llRepeat = llRepeat;
+    plan.firstVisitNo = firstVisitNo[park] || null;
     return {
       park,
       date,
@@ -3067,6 +3081,11 @@ function crowdInfo(date, park) {
 }
 
 // ---- Closures (app/closures.js) ----
+// The day number a family sees for this date (Day 1 = arrival), whatever free days sit between.
+function tripDayNo(a, date, i) {
+  if (!date || !a || !a.dates || !a.dates.start) return i + 1;
+  return Math.round((parseISODate(dateKey(date)) - parseISODate(a.dates.start)) / 864e5) + 1;
+}
 function closureLine(c, withDates = false) {
   const fmt = (k) => parseISODate(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const when = !withDates ? '' : c.from === c.to ? `On ${fmt(c.from)}, ` : c.to ? `From ${fmt(c.from)} to ${fmt(c.to)}, ` : `From ${fmt(c.from)}, `;
@@ -3078,7 +3097,48 @@ function closureLine(c, withDates = false) {
 function closuresOn(date) {
   if (!date) return [];
   const key = dateKey(date);
-  return CLOSURES.filter(c => key >= c.from && (c.to === null || key <= c.to));
+  return CLOSURES.filter(c => key >= c.from && (c.to ? key <= c.to : (!c.expected || key <= c.expected)));
+}
+// Long closures with no confirmed reopening date, on a date after Disney's own expected window:
+// the ride may well be open again, so the plan neither sends people to it nor rules it out.
+function closuresUncertainOn(date) {
+  if (!date) return [];
+  const key = dateKey(date);
+  return CLOSURES.filter(c => c.kind === 'ride' && !c.to && c.expected && key > c.expected);
+}
+const fmtLong = (k) => parseISODate(k).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+function closureUntil(c) {
+  if (c.to) { const r = parseISODate(c.to); r.setDate(r.getDate() + 1); return `until ${r.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`; }
+  return c.expectedText ? `until ${c.expectedText}` : 'with no reopening date yet';
+}
+function lastChanceLine(c) {
+  return `${c.name} closes from ${fmtLong(c.from)} ${closureUntil(c)}, and today is your last ${c.park} day before then. Ride it today if it's on your list.`;
+}
+function reopenedLine(c) {
+  return `${c.name} is open again today. It was closed for ${c.note.replace(/^closed for /, '')} earlier in your trip.`;
+}
+// Rides that close part-way through the trip, or reopen part-way through it. The last day in
+// that park before a closure gets a last-chance note; the first day back after a reopening gets
+// an open-again note, but only if the family was in that park while it was shut.
+function markClosureWindows(days) {
+  const dated = days.filter(d => d && d.date);
+  if (!dated.length) return days;
+  const first = dateKey(dated[0].date);
+  const last = dateKey(dated[dated.length - 1].date);
+  const inPark = (d, park) => d && d.date && d.plan && isParkName(d.park) && (d.park === park || d.plan.evening === park);
+  days.forEach(d => { if (d && d.plan) { d.plan.lastChance = []; d.plan.reopened = []; } });
+  CLOSURES.filter(c => c.kind === 'ride').forEach(c => {
+    if (c.from > first && c.from <= last) {
+      const before = days.filter(d => inPark(d, c.park) && dateKey(d.date) < c.from);
+      if (before.length) before[before.length - 1].plan.lastChance.push(c);
+    }
+    if (c.to && c.to >= first && c.to < last) {
+      const during = days.some(d => inPark(d, c.park) && dateKey(d.date) >= c.from && dateKey(d.date) <= c.to);
+      const after = days.find(d => inPark(d, c.park) && dateKey(d.date) > c.to);
+      if (during && after) after.plan.reopened.push(c);
+    }
+  });
+  return days;
 }
 function isRideClosed(name, date) { return closuresOn(date).some(c => c.kind === 'ride' && c.name === name); }
 // Which water parks are open on a date, from Disney's announced schedule. `confirmed` is false
@@ -3997,8 +4057,10 @@ function buildMorning(plan) {
   const single = singlePick && !isRideClosed(singlePick, plan.date) ? singlePick : null;
   if (plan.repeat) {
     const llLine = llTargets.length
-      ? ` Save Multi Pass for ${llTargets.slice(0, 2).map(h).join(' and ')}.${single ? ` ${h(single)} needs a Single Pass if it's a must-do.` : ''}${riderSwitchLine([...llTargets.slice(0, 2), single].filter(Boolean), plan)}`
-      : '';
+      ? ` Save Multi Pass for ${llTargets.slice(0, 2).map(h).join(' and ')}.${single ? ` ${h(single)} isn't on Multi Pass. Ride it on standby, or buy its Single Pass if you'd rather skip the queue.` : ''}${riderSwitchLine([...llTargets.slice(0, 2), single].filter(Boolean), plan)}`
+      : plan.llRepeat && !plan.ll && plan.firstVisitNo
+        ? ` Multi Pass is optional today: it's worth buying only if there are headliners you didn't get to on Day ${plan.firstVisitNo}.`
+        : '';
     const lateLead = plan.start === 'late' ? 'Late start today: arrive around 11am. ' : dayPace(plan) === 'revisit-busy' ? BUSY_REVISIT_LEAD : '';
     if (visitNumber >= 4) return `${lateLead}${visitOrdinal(visitNumber)} visit to ${park}, so no plan needed: favourites first, then wherever the day takes you.${llLine}`;
     if (visitNumber === 3) {
@@ -4036,7 +4098,7 @@ function buildMorning(plan) {
   if (ll.length) {
     prose += ` Multi Pass priority: ${ll.slice(0, 2).map(h).join(' and ')}.`;
     named.push(...ll.slice(0, 2));
-    if (single && !named.some(x => single.startsWith(x.split(' ')[0]))) { prose += ` ${h(single)} needs a Single Pass if it's a must-do.`; named.push(single); }
+    if (single && !named.some(x => single.startsWith(x.split(' ')[0]))) { prose += ` ${h(single)} isn't on Multi Pass. Ride it on standby, or buy its Single Pass if you'd rather skip the queue.`; named.push(single); }
   } else if (!plan.ll && plan.start === 'early') {
     prose += ' Without Lightning Lane the first 90 minutes are everything.';
   }
@@ -4407,8 +4469,8 @@ function daySlots(day, a, idx, total) {
   if (p === 'Free day') return { am: { label: 'Your day', kind: 'free' }, mid: { label: 'Pool or out', kind: 'free' }, eve: { label: 'Easy evening', kind: 'free' }, ll: false, note: null };
   if (p === 'Rest day') {
     const t = a.restDayType;
-    if (t === 'morning') return { am: { label: 'Slow morning', kind: 'rest' }, mid: { label: 'Pool / resort', kind: 'rest' }, eve: { label: plan.earlyEvenings ? 'Park till 8pm' : 'Evening park', kind: 'free' }, ll: false, note: null };
-    if (t === 'evening') return { am: { label: 'Morning park', kind: 'free' }, mid: { label: plan.rhythm === 'late' ? 'Out by 2pm' : 'Out by 1pm', kind: 'free' }, eve: { label: 'Pool / resort', kind: 'rest' }, ll: false, note: null };
+    if (t === 'morning') return { am: { label: 'Slow morning', kind: 'rest' }, mid: { label: onProperty ? 'Pool / resort' : 'Pool / hotel', kind: 'rest' }, eve: { label: plan.earlyEvenings ? 'Park till 8pm' : 'Evening park', kind: 'free' }, ll: false, note: null };
+    if (t === 'evening') return { am: { label: 'Morning park', kind: 'free' }, mid: { label: plan.rhythm === 'late' ? 'Out by 2pm' : 'Out by 1pm', kind: 'free' }, eve: { label: onProperty ? 'Pool / resort' : 'Pool / hotel', kind: 'rest' }, ll: false, note: null };
     return { am: { label: 'Rest', kind: 'rest' }, mid: { label: 'Disney Springs', kind: 'springs' }, eve: { label: 'Easy evening', kind: 'free' }, ll: false, note: null };
   }
   if (p === 'Water park') return { am: { label: 'Water park', kind: 'water' }, mid: { label: 'Water park', kind: 'water' }, eve: { label: 'Free evening', kind: 'free' }, ll: false, note: null };
@@ -4430,7 +4492,7 @@ function daySlots(day, a, idx, total) {
     eve = { label: 'Fly home', kind: 'travel' };
   } else {
     am = plan.start === 'late' ? { label: 'Slow start', kind: 'free' } : { label: p, kind: p };
-    if (plan.midday === 'resort') mid = { label: 'Resort break', kind: 'rest' };
+    if (plan.midday === 'resort') mid = { label: onProperty ? 'Resort break' : 'Hotel break', kind: 'rest' };
     else if (plan.midday === 'hotel') mid = { label: 'Hotel break', kind: 'rest' };
     else if (plan.midday === 'park') mid = { label: 'Long lunch & a show', kind: 'rest' };
     else if (plan.midday === 'leave') mid = { label: 'Out by early afternoon', kind: p };
@@ -4459,7 +4521,7 @@ function dayFocus(d, i, total, a) {
   const p = d.park;
   if (p === 'Travel day') return 'Travel and check in';
   if (p === 'Free day') return 'No Disney park tickets today: yours to fill';
-  if (p === 'Rest day') return a.restDayType === 'evening' ? 'A park in the morning, then the pool' : a.restDayType === 'morning' ? 'Lie-in and the pool, a park in the evening' : 'Pool, resort or Disney Springs';
+  if (p === 'Rest day') return a.restDayType === 'evening' ? 'A park in the morning, then the pool' : a.restDayType === 'morning' ? 'Lie-in and the pool, a park in the evening' : `Pool, ${a && a.property === 'off' ? 'hotel' : 'resort'} or Disney Springs`;
   if (p === 'Water park') return 'Water park, then a free evening';
   const plan = d.plan || dayPlan(p, i, total, a, d.date, d.llmp, 1);
   const pace = dayPace({ ...plan, crowd: plan.crowd != null ? plan.crowd : d.crowd });
@@ -4496,6 +4558,15 @@ function llDayRef(d, days) {
   return num ? `${num} (${detail})` : detail;
 }
 
+// A day's title on its card. A water park day names the park when Disney's schedule leaves
+// only one open that day.
+function dayTitle(d, a) {
+  if (d && d.park === 'Water park' && d.date) {
+    const wp = waterParkStatus(d.date);
+    if (wp.confirmed && wp.open.length === 1) return wp.open[0];
+  }
+  return dayLabel(d && d.park, a);
+}
 function dayLabel(park, a) {
   if (park === 'Free day') return 'Free Day';
   if (park === 'Rest day') {
@@ -4551,6 +4622,12 @@ function watchOuts(a, days) {
   days.forEach(d => (d.plan && d.plan.closures || []).forEach(c => seen.set(`${c.kind}|${c.name || c.park}|${c.from}`, c)));
   if (seen.size) {
     out.push({ title: 'Closures during your trip', body: `${[...seen.values()].map(c => closureLine(c, true)).join('. ')}. Your plan already works around ${seen.size > 1 ? 'these' : 'this'}. We last checked Disney's closures on ${parseISODate(CLOSURES_CHECKED).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, and rides can close at short notice, so check the My Disney Experience app the week before you fly.` });
+  }
+  const unsure = new Map();
+  days.forEach(d => { if (d.date && isParkName(d.park)) closuresUncertainOn(d.date).filter(c => c.park === d.park || (d.plan && d.plan.evening === c.park)).forEach(c => unsure.set(c.name, c)); });
+  if (unsure.size) {
+    const list = [...unsure.values()];
+    out.push({ title: list.length > 1 ? 'Rides that may have reopened' : 'A ride that may have reopened', body: `${list.map(c => `${c.name} (${c.park}) is due back by ${c.expectedText} after a long closure, but Disney hasn't confirmed the date`).join('. ')}. Your plan doesn't count on ${list.length > 1 ? 'them' : 'it'}. Check the My Disney Experience app nearer the time.` });
   }
   const p = a.party || {};
   const under3 = (p.under3 || 0) > 0;
@@ -4637,6 +4714,16 @@ function generateStrategy(a, days) {
   const PARKS = ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'];
   const isPark = (p) => PARKS.includes(p);
   const wd = (d) => (d && d.date) ? d.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : null;
+  const dayRefs = (ds) => ds.length > 3
+    ? `Days ${andList(ds.map(d => String(days.indexOf(d) + 1)))}`
+    : andList(ds.map(d => `Day ${days.indexOf(d) + 1} at ${d.park}`));
+  // Single Pass rides the plan names, said once: a separate, optional purchase.
+  const singles = [...new Set(days.filter(d => isParkName(d.park) && d.plan && d.plan.singlePassOk && d.llmp)
+    .map(d => { const n = getSinglePassPick(d.park, d.plan.intensity); return n && !(d.date && isRideClosed(n, d.date)) ? n : null; })
+    .filter(Boolean))];
+  const singlePassNote = singles.length
+    ? ` Single Pass is a separate, optional purchase for ${andList(singles.map(shortRide))}, which ${singles.length > 1 ? "aren't" : "isn't"} on Multi Pass. You don't need it: ${singles.length > 1 ? 'they all have' : 'it has'} a standby queue.`
+    : '';
   const numDays = days.length;
   const parkDays = days.filter(d => isPark(d.park));
   if (!parkDays.length) return [];
@@ -4699,6 +4786,20 @@ function generateStrategy(a, days) {
     }
   }
 
+  // 2b. Rides closing part-way through the trip: the last chance to ride them
+  const lastChances = [];
+  days.forEach(d => (d.plan && d.plan.lastChance || []).forEach(c => lastChances.push({ c, d })));
+  if (lastChances.length) {
+    const firstLc = lastChances[0];
+    out.push({
+      decision: lastChances.length === 1
+        ? `Ride ${firstLc.c.name} on ${wd(firstLc.d)}.`
+        : `Catch ${andList(lastChances.map(x => x.c.name))} before they close.`,
+      why: lastChances.map(x => `${x.c.name} closes from ${fmtLong(x.c.from)} ${closureUntil(x.c)}, and ${wd(x.d)} is your last ${x.c.park} day before then.`).join(' '),
+      day: days.indexOf(firstLc.d),
+    });
+  }
+
   // 3. Lightning Lane — phrased by what the engine actually recommends
   if (a.lightning === 'none') {
     out.push(resolveRhythm(a) === 'late' ? {
@@ -4709,10 +4810,11 @@ function generateStrategy(a, days) {
       why: "You'd rather not pay for it, so the plan front-loads the headliners into the first hour, when the queues are shortest anyway.",
     });
   } else if (llDays.length === 0) {
+    const busyRepeats0 = parkDays.filter(d => d.llRepeat && !(d.plan && d.plan.optional));
     out.push({
       decision: "Don't buy Lightning Lane this trip.",
-      why: parkDays.some(d => d.llRepeat)
-        ? "You've got more than one day at each park, so you'll ride the big ones without it. Keep the money."
+      why: busyRepeats0.length
+        ? `Your first day at each park is forecast quiet enough for standby. ${dayRefs(busyRepeats0)} ${busyRepeats0.length > 1 ? 'are' : 'is'} busier, but ${busyRepeats0.length > 1 ? 'they are repeat visits' : "it's a repeat visit"}: buy Multi Pass then only if there are headliners you didn't get to first time.`
         : resolveRhythm(a) === 'late'
           ? "Your dates are quiet enough that the last two hours usually cover the big rides. Keep the money."
           : "Your dates are quiet enough that an early start usually covers the big rides. Keep the money.",
@@ -4734,17 +4836,29 @@ function generateStrategy(a, days) {
     const repeats = parkDays.some(d => d.llRepeat);
     const standbyWay = resolveRhythm(a) === 'late' ? 'the last two hours of the day' : 'early starts';
     const one = llDays.length === 1 ? llDays[0] : null;
+    // Each skipped day is skipped for a reason, and the text only gives the reason that's true:
+    // a busy repeat visit is not a quiet day.
+    const busyRepeats = skipDays.filter(d => d.llRepeat);
+    const quietSkips = skipDays.filter(d => !d.llRepeat && d.llmp === false);
+    // Arrival and flying-home days never get Lightning Lane, whatever the forecast.
+    const partSkips = skipDays.filter(d => d.llmp === null || d.llmp === undefined);
+    const repeatNote = busyRepeats.length
+      ? ` ${dayRefs(busyRepeats)} ${busyRepeats.length > 1 ? 'are' : 'is'} busy too, but ${busyRepeats.length > 1 ? 'they are repeat visits' : "it's a repeat visit"}: buy Multi Pass then only if there are headliners you didn't get to first time.`
+      : '';
+    const quietNote = (quietSkips.length
+      ? ` ${quietSkips.length === 1 ? `Day ${days.indexOf(quietSkips[0]) + 1} is` : busyRepeats.length || partSkips.length ? 'The other park days are' : 'Your other park days are'} forecast quiet enough for standby, with ${standbyWay} doing the work.`
+      : '') + (partSkips.length ? ` No Multi Pass on ${partSkips.some(d => days.indexOf(d) === 0) && partSkips.length === 1 ? 'arrival day' : 'arrival or flying-home days'}: it isn't worth paying for while you're travelling.` : '');
     out.push({
-      decision: one ? `Buy Lightning Lane on one day: Day ${days.indexOf(one) + 1}, ${one.park}.`
-        : repeats ? "Buy Lightning Lane on your first day at each busy park."
-        : most ? "Buy Lightning Lane on most park days, not all." : "Buy Lightning Lane only on the days that earn it.",
-      why: one
-        ? `It's the day it's most worth paying for${one.crowdNote ? ` (${one.crowdNote})` : one.crowd >= 7 ? ', with busy crowds forecast' : ''}. Your other park days are forecast quiet enough for standby, with ${standbyWay} doing the work.${parkDays.some(d => d.llRepeat) ? ' Second visits rarely need it: you will have done the headliners.' : ''}`
+      decision: one ? `Buy Lightning Lane Multi Pass on one day: Day ${days.indexOf(one) + 1}, ${one.park}.`
+        : repeats ? "Buy Lightning Lane Multi Pass on your first day at each busy park."
+        : most ? "Buy Lightning Lane Multi Pass on most park days, not all." : "Buy Lightning Lane Multi Pass only on the days that earn it.",
+      why: (one
+        ? `It's the day it's most worth paying for${one.crowdNote ? ` (${one.crowdNote})` : one.crowd >= 7 ? ', with busy crowds forecast' : ''}.${repeatNote}${quietNote}`
         : repeats
-          ? `That's when it earns its keep. By your second visit you'll have done most of the headliners, and ${standbyWay} usually cover what's left on standby.`
+          ? `That's when it earns its keep.${repeatNote}${quietNote}`
           : most
-            ? "Your dates are busy, so it pays for itself on most days. Skip it on the shorter or quieter days listed."
-            : `It's worth it on your busiest days. On the others, ${standbyWay} usually do the job on standby.`,
+            ? `Your dates are busy, so it pays for itself on most days.${repeatNote}${quietSkips.length ? ' Skip it on the shorter or quieter days listed.' : ''}`
+            : `It's worth it on your busiest days.${repeatNote}${quietNote}`) + singlePassNote,
       buyList,
       skipList,
     });
@@ -4923,7 +5037,7 @@ function generateDayTip(d, dayIndex, a) {
   if (plan.start === 'late' || pace === 'revisit' || pace === 'revisit-busy') {
     const lateTips = {
       'Magic Kingdom': ll
-        ? `Book Peter Pan's Flight on Multi Pass. Seven Dwarfs isn't on Multi Pass, so buy its Single Pass${atClose ? ' or ride it in the last hour before close, when standby thins right out' : " if it's still on your list"}.`
+        ? `Book Peter Pan's Flight on Multi Pass. Seven Dwarfs isn't on Multi Pass: ride it on standby${atClose ? ' in the last hour before close, when the queue thins right out' : ''}, or buy its Single Pass if you'd rather skip the queue.`
         : atClose ? `Seven Dwarfs and Peter Pan's Flight have their shortest standby queues in ${lastHour}, so save them for then.`
           : "Seven Dwarfs and Peter Pan's Flight build long queues by mid-morning. If either is still on your list, do it as soon as you arrive.",
       'EPCOT': ll
@@ -4936,7 +5050,7 @@ function generateDayTip(d, dayIndex, a) {
           : "Slinky Dog Dash and Rise of the Resistance build long queues. If either is still on your list, head there as soon as you arrive.",
       'Animal Kingdom': gentle
         ? (ll ? `Book Na'vi River Journey on Multi Pass.${atClose ? ' If the park is open after dark, stay for Pandora, when the plants glow.' : ''}` : atClose ? "Na'vi River Journey's queue is shortest late in the day. If the park is open after dark, stay for Pandora, when the plants glow." : "Na'vi River Journey builds a long queue for a short boat ride. If it's still on your list, go there first.")
-        : (ll ? `Flight of Passage rarely has a short standby line, and it isn't on Multi Pass. Buy its Single Pass if it's a must-do${atClose ? ', then see Pandora again after dark if the park is open late' : ''}.` : atClose ? "Flight of Passage rarely has a short standby line. Try it in the last hour, and see Pandora after dark if the park is open late." : "Flight of Passage rarely has a short standby line. If it's still on your list, go there as soon as you arrive."),
+        : (ll ? `Flight of Passage rarely has a short standby line, and it isn't on Multi Pass. Its Single Pass is an optional extra if you'd rather skip the queue${atClose ? '. See Pandora again after dark if the park is open late' : ''}.` : atClose ? "Flight of Passage rarely has a short standby line. Try it in the last hour, and see Pandora after dark if the park is open late." : "Flight of Passage rarely has a short standby line. If it's still on your list, go there as soon as you arrive."),
     };
     return lateTips[park] || "Standby queues fall in the last two hours, so save your must-dos for then.";
   }
@@ -4958,10 +5072,10 @@ function generateDayTip(d, dayIndex, a) {
     'Animal Kingdom': gentle
       ? (ll ? "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing or on Multi Pass." : atClose ? "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing or late in the day." : "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing.")
       : ropeRides[0] === 'Flight of Passage'
-        ? (ll ? "Flight of Passage builds one of the longest waits in all of Disney World, which is why it's first today. If you miss the early window, buy its Single Pass." : "Flight of Passage builds one of the longest waits in all of Disney World, which is why it's first today. Go straight there, before anything else.")
+        ? (ll ? "Flight of Passage builds one of the longest waits in all of Disney World, which is why it's first today. If you miss the early window, its Single Pass is an optional way to skip the queue." : "Flight of Passage builds one of the longest waits in all of Disney World, which is why it's first today. Go straight there, before anything else.")
         : ropeRides[0] === 'Kilimanjaro Safaris'
-          ? (ll ? "Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up, then buy the Flight of Passage Single Pass if it's a must-do." : `Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up, then check the Flight of Passage wait${atClose ? ": if it's long, come back in the last hour" : ' and ride it before your break: it rarely gets shorter'}.`)
-          : (ll ? "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, buy its Single Pass." : atClose ? "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, try it in the last hour." : "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, ride it as early as you can."),
+          ? (ll ? "Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up. Flight of Passage's Single Pass is an optional way to skip its queue." : `Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up, then check the Flight of Passage wait${atClose ? ": if it's long, come back in the last hour" : ' and ride it before your break: it rarely gets shorter'}.`)
+          : (ll ? "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, its Single Pass is an optional way to skip the queue." : atClose ? "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, try it in the last hour." : "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, ride it as early as you can."),
   };
   return tips[park] || "Standby queues fall in the last two hours, so save your must-dos for then.";
 }

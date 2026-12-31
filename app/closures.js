@@ -3,17 +3,32 @@
 // the family what's closed and what to do instead.
 //
 // Dates are inclusive, 'YYYY-MM-DD'. `to: null` means Disney hasn't given a reopening date.
+// For those, `expected` is the latest date Disney's own wording points to ('late spring 2027'
+// becomes 2027-06-30) and `expectedText` is that wording. After `expected`, a plan stops treating
+// the ride as closed and tells the family to check instead.
 // `name` must match how the planner names the ride ('Pirates of the Caribbean') or transport
 // ('Skyliner'). `kind`: 'ride' | 'transport' | 'early-close'. Checked monthly against Disney's
 // own pages and the refurbishment trackers; update CHECKED when you do.
-export const CLOSURES_CHECKED = '2026-12-30';
+export const CLOSURES_CHECKED = '2026-12-31';
 
 export const CLOSURES = [
   {
     kind: 'ride', park: 'Magic Kingdom', name: 'Pirates of the Caribbean',
-    from: '2027-01-11', to: null,
-    note: "closed for a long refurbishment, and Disney hasn't given a reopening date (expected late 2027)",
-    source: 'wdwinfo.com refurbishment list, Dec 2026',
+    from: '2027-01-11', to: null, expected: '2027-11-30', expectedText: 'late 2027',
+    note: "closed for a long refurbishment until late 2027, and Disney hasn't given an exact date",
+    source: "Disney's announcement (19 Nov 2026) via blogmickey.com and disneytouristblog.com; last day to ride 10 Jan 2027",
+  },
+  {
+    kind: 'ride', park: 'Magic Kingdom', name: "Walt Disney's Carousel of Progress",
+    from: '2026-07-06', to: null, expected: '2027-06-30', expectedText: 'late spring 2027',
+    note: 'closed for a reimagining, and Disney says it reopens in late spring 2027',
+    source: 'Disney announcement via touringplans.com and blogmickey.com; disneytouristblog.com calendar, 28 Dec 2026',
+  },
+  {
+    kind: 'ride', park: 'Magic Kingdom', name: 'Astro Orbiter',
+    from: '2027-01-05', to: '2027-01-07',
+    note: 'closed for maintenance',
+    source: 'disneytouristblog.com refurbishment calendar, 28 Dec 2026; magicguides.com',
   },
   {
     kind: 'transport', name: 'Skyliner',

@@ -83,7 +83,7 @@ export default function QuickServiceDiningPage() {
           marshmallow.
         </p>
         <Tip label="Skip">
-          Tomorrowland Terrace is seasonal and forgettable, and Cosmic Ray's hot food beyond the
+          Cosmic Ray's hot food beyond the
           basics isn't worth your credit.
         </Tip>
       </Section>
