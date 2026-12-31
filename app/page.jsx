@@ -3149,6 +3149,20 @@ function allocateParks(a) {
   let parkSequence = [];
   if (parkDayCount <= 4) {
     parkSequence = priority.slice(0, parkDayCount);
+    // A first-timer always gets Magic Kingdom, even at the calmest pace on a short trip, unless
+    // the only park day is arrival day (Magic Kingdom never goes on arrival day).
+    if (a.experience !== 'returning' && parkDayCount >= 1 && !parkSequence.includes('Magic Kingdom')
+      && (parkDayCount >= 2 || day1NonPark)) {
+      parkSequence[parkSequence.length - 1] = 'Magic Kingdom';
+    }
+    // Animal Kingdom closes first, so it's no use on a midday or evening arrival. When the only
+    // parks are Magic Kingdom and Animal Kingdom, a first-timer's Magic Kingdom takes the first
+    // full day and Animal Kingdom would be left on arrival day: take EPCOT, open latest, instead.
+    if ((arrival === 'midday' || arrival === 'evening') && a.experience !== 'returning'
+      && parkSequence.includes('Magic Kingdom') && parkSequence.includes('Animal Kingdom')
+      && parkSequence.every(pk => pk === 'Magic Kingdom' || pk === 'Animal Kingdom')) {
+      parkSequence[parkSequence.indexOf('Animal Kingdom')] = 'EPCOT';
+    }
   } else {
     parkSequence = [...priority];
     const remaining = parkDayCount - 4;
