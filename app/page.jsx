@@ -2,7 +2,7 @@
 import WishLockup from './WishLockup';
 import { CLOSURES } from './closures';
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown, Heart, Sunrise, Sun, Moon, Pause, Play } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown, Heart, ArrowLeftRight, Sunrise, Sun, Moon, Pause, Play } from 'lucide-react';
 import posthog from 'posthog-js';
 
 // ---- Analytics (PostHog) ----
@@ -1666,7 +1666,7 @@ function PrintDayByDay({ answers, days, pinnedDays }) {
         const crowd = isParkName(d.park) ? printCrowd(d.crowd) : null;
         const tip = generateDayTip(d, i, answers);
         const change = (days._changes || []).find(c => c.day === i);
-        const warning = change && change.chosen ? checkPinWarning(i, d.park, d, answers) : null;
+        const warning = change && change.chosen ? checkPinWarning(i, d.park, d, answers, days, change) : null;
         const slots = [['Morning', r.morning], ['Afternoon', r.afternoon], ['Evening', r.evening]].filter(([, t]) => t);
         return block(i, tone.edge, (
           <>
@@ -1846,10 +1846,15 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
     const tally = (list) => list.reduce((m, d) => { if (d.park !== 'Free day' && d.park !== 'Travel day') m[d.park] = (m[d.park] || 0) + 1; return m; }, {});
     const b = tally(before), x = tally(after);
     return [...new Set([...Object.keys(b), ...Object.keys(x)])].filter(k => (b[k] || 0) !== (x[k] || 0))
-      .map(k => `${countWord(x[k] || 0)} ${dayLabel(k, answers)} ${(x[k] || 0) === 1 ? 'day' : 'days'}`);
+      .map(k => `${countWord(x[k] || 0)} ${k === 'Rest day' ? 'rest' : k === 'Water park' ? 'water park' : dayLabel(k, answers)} ${(x[k] || 0) === 1 ? 'day' : 'days'}`);
   };
   const listText = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] || '');
   const commit = (pins, message) => { onPins(pins); setPending(null); setEditingDay(null); setNotice(message); };
+  // The watch-out a switched day would carry in a given version of the plan.
+  const warnFor = (list, j) => {
+    const c = (list._changes || []).find(x => x.day === j);
+    return c && c.chosen ? checkPinWarning(j, list[j].park, list[j], answers, list, c) : null;
+  };
   // Switching a day shows what else would change before anything moves.
   const requestSwitch = (i, opt) => {
     if (days[i].park === opt) { setEditingDay(null); return; }
@@ -1863,7 +1868,18 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
       return;
     }
     const onlyPins = { ...pinnedDays, [i]: { p: opt, x: 1 } };
-    setPending({ i, opt, swapPins, onlyPins, moved: moved.map(j => ({ j, to: swapDays[j].park })), onlyEffect: effect(days, generateStubDays(answers, onlyPins, base)) });
+    const onlyDays = generateStubDays(answers, onlyPins, base);
+    const wishedFirstMK = answers.experience !== 'returning' && days._base ? days._base.findIndex((p, k) => k > 0 && p === 'Magic Kingdom') : -1;
+    // What the swap would do to the moved day too: a first-timer's Magic Kingdom day leaving the
+    // first full day, or a park landing next to the same park (when no other day could swap).
+    const bunched = moved.find(j => THEME_PARKS.includes(swapDays[j].park) && [j - 1, j + 1].some(k => swapDays[k] && swapDays[k].park === swapDays[j].park));
+    const swapNote = [
+      wishedFirstMK > 0 && moved.includes(wishedFirstMK) && days[wishedFirstMK].park === 'Magic Kingdom'
+        ? "That moves Magic Kingdom off your first full day. First-timers usually want it first, while everyone's fresh." : null,
+      bunched !== undefined ? (() => { const k = swapDays[bunched - 1] && swapDays[bunched - 1].park === swapDays[bunched].park ? bunched - 1 : bunched; return `That puts ${swapDays[bunched].park} on two days running (Day ${k + 1} and Day ${k + 2}).`; })() : null,
+      warnFor(swapDays, i),
+    ].filter(Boolean).slice(0, 2).join(' ') || null;
+    setPending({ i, opt, swapPins, onlyPins, moved: moved.map(j => ({ j, to: swapDays[j].park })), onlyEffect: effect(days, onlyDays), swapNote, onlyNote: warnFor(onlyDays, i) });
   };
   const [openDay, setOpenDay] = useState(0);
   const [showWhy, setShowWhy] = useState(false);
@@ -2088,7 +2104,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
           Your whole trip, day by day — the scannable version of your plan.
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-3 text-[11px] tracking-[0.12em] uppercase text-stone-500" style={{ fontFamily: 'var(--font-wished)' }}>
-          <span>Tap any day for the detail</span>
+          <span>Tap any day for the detail, or to switch it</span>
           <span className="inline-flex items-center gap-2">
             Crowds:
             {[['#65a30d', 'Quieter'], ['#a16207', 'Moderate'], ['#c2410c', 'Busy'], ['#9a4034', 'Peak']].map(([c, w]) => (
@@ -2121,7 +2137,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
           {days.map((d, i) => {
             const change = changes.find(c => c.day === i);
             const isPinned = pinnedDays[i] !== undefined;
-            const warning = change && change.chosen ? checkPinWarning(i, d.park, d, answers) : null;
+            const warning = change && change.chosen ? checkPinWarning(i, d.park, d, answers, days, change) : null;
             const isOpen = openDay === i;
             const priority = generateDayPriority(d, i, days.length, answers);
             const dailyTip = generateDayTip(d, i, answers);
@@ -2196,6 +2212,74 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                 {/* Expanded detail — one day open at a time */}
                 {isOpen && (
                   <div className="px-4 md:px-5 pb-6">
+                    {d.park !== 'Free day' && (
+                      <div className="no-print -mt-1 mb-5">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                          <button
+                            onClick={() => { setPending(null); setEditingDay(editingDay === i ? null : i); }}
+                            aria-expanded={editingDay === i}
+                            className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full text-[14px] font-bold transition-colors"
+                            style={{ border: '1px solid #c9a94e', color: '#7b5a28', background: editingDay === i ? 'rgba(144,101,45,0.12)' : 'rgba(144,101,45,0.05)' }}
+                          >
+                            <ArrowLeftRight size={15} aria-hidden="true" /> {editingDay === i ? 'Keep this day' : 'Switch this day'}
+                          </button>
+                          {isPinned && editingDay !== i && (
+                            <button onClick={() => clearPin(i)} className="text-[14px] font-bold min-h-[40px] underline underline-offset-2 text-stone-600 hover:text-stone-900">
+                              Undo this change
+                            </button>
+                          )}
+                        </div>
+                        {editingDay === i && (
+                          <div className="mt-3 rounded-2xl p-4 md:p-5" style={{ background: '#fffdfa', border: '1px solid #e7ddd0' }}>
+                            <p className="text-[15px] font-bold mb-3" style={{ color: '#29233d' }}>Switch {dayRef(i)} to</p>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                              {['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom', 'Rest day', 'Water park'].map(opt => {
+                                const current = d.park === opt;
+                                return (
+                                  <button
+                                    key={opt}
+                                    onClick={() => requestSwitch(i, opt)}
+                                    aria-pressed={current}
+                                    className="text-left min-h-[48px] px-3.5 py-2.5 rounded-xl text-[15px] font-semibold leading-snug border transition-colors"
+                                    style={{
+                                      background: current ? '#302845' : (pending && pending.i === i && pending.opt === opt ? '#f5ebd8' : '#fffdf8'),
+                                      color: current ? '#fff8ee' : '#29233d',
+                                      borderColor: current ? '#302845' : (pending && pending.i === i && pending.opt === opt ? '#c9a94e' : '#ddd4c6'),
+                                    }}
+                                  >
+                                    {opt}
+                                    {current && <span className="block text-[12px] font-medium" style={{ color: '#d9cfe6' }}>Today's plan</span>}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {pending && pending.i === i && (
+                              <div className="mt-3 p-4 rounded-xl" style={{ background: '#fbf6ea', border: '1px solid #e7d6b3' }} role="group" aria-label="Confirm this change">
+                                <p className="text-[15px] font-bold text-stone-900 mb-1">Switching {dayRef(i)} to {dayLabel(pending.opt, answers)} also changes {pending.moved.length > 1 ? 'other days' : 'another day'}.</p>
+                                <p className="text-[14px] text-stone-700 leading-relaxed mb-1">
+                                  {pending.moved.map(m => `${dayRef(m.j)} would become ${dayLabel(m.to, answers)}`).join('; ')}, so your plan keeps the same parks. Nothing else moves.
+                                </p>
+                                {pending.swapNote && <p className="text-[14px] leading-relaxed mb-1" style={{ color: '#7a4b12' }}>{pending.swapNote}</p>}
+                                <div className="flex flex-wrap gap-2 mt-3 mb-2">
+                                  <button onClick={() => commit(pending.swapPins, `${dayRef(i)} is now ${dayLabel(pending.opt, answers)}, and ${pending.moved.map(m => `${dayRef(m.j)} is now ${dayLabel(m.to, answers)}`).join(', ')}.`)}
+                                    className="min-h-[44px] px-4 rounded-lg text-[14px] font-bold" style={{ background: '#302845', color: '#fff8ee' }}>Switch both days</button>
+                                  <button onClick={() => commit(pending.onlyPins, `${dayRef(i)} is now ${dayLabel(pending.opt, answers)}.${pending.onlyEffect.length ? ` Your plan now has ${listText(pending.onlyEffect)}.` : ''}`)}
+                                    className="min-h-[44px] px-4 rounded-lg text-[14px] font-bold border" style={{ borderColor: '#cdbf9f', color: '#29233d', background: '#fffdf8' }}>Only change {`Day ${i + 1}`}</button>
+                                  <button onClick={() => setPending(null)} className="min-h-[44px] px-3 text-[14px] font-bold text-stone-500">Cancel</button>
+                                </div>
+                                {pending.onlyEffect.length > 0 && <p className="text-[13px] text-stone-600 leading-relaxed">Only changing Day {i + 1} leaves your plan with {listText(pending.onlyEffect)}.</p>}
+                                {pending.onlyNote && pending.onlyNote !== pending.swapNote && <p className="text-[13px] text-stone-600 leading-relaxed mt-1">If you only change Day {i + 1}: {pending.onlyNote}</p>}
+                              </div>
+                            )}
+                            {isPinned && (
+                              <button onClick={() => clearPin(i)} className="mt-3 text-[14px] font-bold min-h-[40px] underline underline-offset-2 text-stone-600 hover:text-stone-900">
+                                Undo this change and let Wished decide
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="text-stone-600 leading-snug mb-6 border-t border-stone-200 pt-5" style={{ fontFamily: 'var(--font-wished)' }}>
                       <span className="text-xs tracking-[0.15em] uppercase not-italic mr-2" style={{ fontFamily: 'var(--font-wished)', color: '#90652d' }}>Today</span>
                       {priority}
@@ -2249,74 +2333,11 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                       <div className="text-stone-700 leading-relaxed text-sm" style={{ fontFamily: 'var(--font-wished)', fontStyle: 'italic' }}>{dailyTip}</div>
                     </div>
 
-                    {/* Change controls */}
-                    {d.park !== 'Free day' && <div className="mt-6 no-print">
-                      <div className="flex items-center gap-5">
-                        <button
-                          onClick={() => setEditingDay(editingDay === i ? null : i)}
-                          className="text-xs tracking-wider uppercase text-stone-500 hover:text-stone-900 transition-colors"
-                          style={{ fontFamily: 'var(--font-wished)' }}
-                        >
-                          {editingDay === i ? '× Close' : 'Switch this day →'}
-                        </button>
-                        <button
-                          onClick={() => setOpenDay(null)}
-                          className="text-xs tracking-wider uppercase text-stone-400 hover:text-stone-700 transition-colors"
-                          style={{ fontFamily: 'var(--font-wished)' }}
-                        >
-                          − Close day
-                        </button>
-                      </div>
-                      {editingDay === i && (
-                        <div className="mt-4 p-5 bg-white border border-stone-300">
-                          <div className="text-xs tracking-[0.2em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
-                            Switch Day {i + 1} to:
-                          </div>
-                          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
-                            {['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom', 'Rest day', 'Water park'].map(opt => (
-                              <button
-                                key={opt}
-                                onClick={() => requestSwitch(i, opt)}
-                                className="text-left p-2 text-sm border transition-all"
-                                style={{
-                                  background: d.park === opt ? '#29233d' : '#fffdf8',
-                                  color: d.park === opt ? '#fbf7ee' : '#29233d',
-                                  borderColor: d.park === opt ? '#29233d' : '#ddd4c6',
-                                  fontFamily: 'var(--font-wished)',
-                                }}
-                              >
-                                {opt}
-                              </button>
-                            ))}
-                          </div>
-                          {pending && pending.i === i && (
-                            <div className="mb-3 p-4 rounded-xl" style={{ background: '#fbf6ea', border: '1px solid #e7d6b3' }} role="group" aria-label="Confirm this change">
-                              <p className="text-[15px] font-bold text-stone-900 mb-1">Switching {dayRef(i)} to {dayLabel(pending.opt, answers)} also changes {pending.moved.length > 1 ? 'other days' : 'another day'}.</p>
-                              <p className="text-[14px] text-stone-700 leading-relaxed mb-3">
-                                {pending.moved.map(m => `${dayRef(m.j)} would become ${dayLabel(m.to, answers)}`).join('; ')}, so your plan keeps the same parks. Nothing else moves.
-                              </p>
-                              <div className="flex flex-wrap gap-2 mb-2">
-                                <button onClick={() => commit(pending.swapPins, `${dayRef(i)} is now ${dayLabel(pending.opt, answers)}, and ${pending.moved.map(m => `${dayRef(m.j)} is now ${dayLabel(m.to, answers)}`).join(', ')}.`)}
-                                  className="min-h-[40px] px-4 rounded-lg text-[14px] font-bold" style={{ background: '#302845', color: '#fff8ee' }}>Switch both days</button>
-                                <button onClick={() => commit(pending.onlyPins, `${dayRef(i)} is now ${dayLabel(pending.opt, answers)}.${pending.onlyEffect.length ? ` Your plan now has ${listText(pending.onlyEffect)}.` : ''}`)}
-                                  className="min-h-[40px] px-4 rounded-lg text-[14px] font-bold border" style={{ borderColor: '#cdbf9f', color: '#29233d', background: '#fffdf8' }}>Only change {`Day ${i + 1}`}</button>
-                                <button onClick={() => setPending(null)} className="min-h-[40px] px-3 text-[14px] font-bold text-stone-500">Cancel</button>
-                              </div>
-                              {pending.onlyEffect.length > 0 && <p className="text-[13px] text-stone-500">Only changing Day {i + 1} leaves your plan with {listText(pending.onlyEffect)}.</p>}
-                            </div>
-                          )}
-                          {isPinned && (
-                            <button
-                              onClick={() => clearPin(i)}
-                              className="text-xs tracking-wider uppercase text-stone-600 hover:text-stone-900 underline underline-offset-2"
-                              style={{ fontFamily: 'var(--font-wished)' }}
-                            >
-                              Undo this change · let us decide
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>}
+                    {d.park !== 'Free day' && (
+                      <button onClick={() => { setOpenDay(null); setEditingDay(null); setPending(null); }} className="mt-6 no-print text-[14px] font-bold min-h-[40px] underline underline-offset-2 text-stone-500 hover:text-stone-900">
+                        Close Day {i + 1}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -2427,50 +2448,74 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
 }
 
 // Warning logic — when a user pin overrides a smart default, tell them what we'd have chosen and why
-function checkPinWarning(dayIdx, pinnedPark, day, a) {
+function checkPinWarning(dayIdx, pinnedPark, day, a, days = null, change = null) {
   const isArrival = dayIdx === 0;
   const isDeparture = day.date && a.dates.end && dateKey(day.date) === a.dates.end;
   const hasYoungKids = a.party.kids > 0 || a.party.under3 > 0;
   const heavyPark = pinnedPark === 'Magic Kingdom' || pinnedPark === 'Hollywood Studios';
-  const dow = day.date ? day.date.getDay() : null;
   const crowd = day.crowd;
+  const out = [];
 
   // Arrival day with a heavy park
   if (isArrival && heavyPark && hasYoungKids) {
-    return `${pinnedPark} on arrival day with young kids is a tough start — the park demands a full day and energy fades fast on travel days. We'd normally put a lighter park here.`;
-  }
-  if (isArrival && heavyPark) {
-    return `Day 1 at ${pinnedPark} means you're going hard on a travel day. Doable, but you'll get more from it on a non-arrival day.`;
-  }
-
-  // High-crowd warning
-  if (crowd && crowd >= 8) {
-    return `${pinnedPark} on this day looks busy (crowd level ${crowd}/10). Another day in your window would likely be quieter — but if the date is locked for a specific reason like Fantasmic or a dining reservation, this is fine.`;
+    out.push(`${pinnedPark} on arrival day with young kids is a tough start. The park needs a full day and energy fades fast on a travel day. We'd normally put a lighter park here.`);
+  } else if (isArrival && heavyPark) {
+    out.push(`Day 1 at ${pinnedPark} means going hard on a travel day. Doable, but you'll get more from it on a full day.`);
   }
 
-  // Party-night warning for Magic Kingdom — driven by the real published calendar, not a
-  // day-of-week guess. Names the correct event, and falls back to a "not published yet"
-  // nudge when the trip is in a party season we don't have dates for.
+  // Rest day in a weird position
+  if (pinnedPark === 'Rest day' && (isArrival || isDeparture)) {
+    out.push(`A rest day on ${isArrival ? 'arrival' : 'departure'} day is unusual. These are short days anyway, so a planned park day uses them better.`);
+  }
+
+  // Party nights for Magic Kingdom, from the real published calendar. Falls back to a
+  // "not published yet" nudge when the trip is in a party season we don't have dates for.
   if (pinnedPark === 'Magic Kingdom' && day.date) {
     const kind = partyKind(day.date);
     if (kind) {
       const nice = day.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
       const name = kind === 'christmas' ? "Mickey's Very Merry Christmas Party" : "Mickey's Not-So-Scary Halloween Party";
-      return `${nice} is a ${name} night — Magic Kingdom closes to day-ticket guests at 6pm and the regular fireworks don't run. Move Magic Kingdom to another evening in your window, or treat this as a half-day and be out by 6.`;
+      out.push(`${nice} is a ${name} night. Magic Kingdom closes to day-ticket guests at 6pm and the regular fireworks don't run. Move Magic Kingdom to another day, or treat this as a half-day and be out by 6.`);
     }
+  }
+
+  // The planner keeps water parks out of the first two full days.
+  if (pinnedPark === 'Water park' && dayIdx >= 1 && dayIdx <= 2) {
+    out.push("We'd normally keep water parks out of your first two full days. That's when everyone has the most energy for the big parks, and a pool day works better as a break later on.");
+  }
+
+  // A first-timer's Magic Kingdom day, moved off the first full day.
+  if (a.experience !== 'returning' && change && change.from === 'Magic Kingdom' && pinnedPark !== 'Magic Kingdom' && days && days._base) {
+    const wishedFirst = days._base.findIndex((p, k) => k > 0 && p === 'Magic Kingdom');
+    if (dayIdx === wishedFirst) {
+      const nowFirst = days.findIndex((d, k) => k > 0 && d.park === 'Magic Kingdom');
+      out.push(nowFirst > dayIdx
+        ? `First-timers usually want Magic Kingdom on their first full day, while everyone's fresh. It's now on Day ${nowFirst + 1}.`
+        : "This leaves your trip without a Magic Kingdom day.");
+    }
+  }
+
+  // The same park on two days running
+  if (days && THEME_PARKS.includes(pinnedPark)) {
+    const next = days[dayIdx + 1] && days[dayIdx + 1].park === pinnedPark;
+    const prev = days[dayIdx - 1] && days[dayIdx - 1].park === pinnedPark;
+    if (next || prev) out.push(`That puts ${pinnedPark} on two days running (Day ${prev ? dayIdx : dayIdx + 1} and Day ${prev ? dayIdx + 1 : dayIdx + 2}). Most families get more from a different park in between.`);
+  }
+
+  // High crowds
+  if (crowd && crowd >= 8) {
+    out.push(`${pinnedPark} looks busy on this day (crowd level ${crowd}/10). Another day in your trip would likely be quieter. If you picked this date for a reason, like a dining booking, that's fine.`);
+  }
+
+  if (pinnedPark === 'Magic Kingdom' && day.date && !partyKind(day.date)) {
     const pending = pendingPartySeason(day.date);
     if (pending) {
       const season = pending === 'christmas' ? 'Christmas' : 'Halloween';
-      return `Your trip falls in ${season} party season, but Disney hasn't published the ${season} Party dates for this year yet (they usually drop a few months out). Some Magic Kingdom evenings may close early to day guests — plan the rest now and check back closer to your trip so we can pin the exact nights.`;
+      out.push(`Your trip falls in ${season} party season, but Disney hasn't published the ${season} Party dates for this year yet. Some Magic Kingdom evenings may close early to day guests, so check back closer to your trip.`);
     }
   }
 
-  // Rest day in a weird position
-  if (pinnedPark === 'Rest day' && (isArrival || isDeparture)) {
-    return `A rest day on ${isArrival ? 'arrival' : 'departure'} day is unusual — these are usually short days anyway, so a planned park day uses them better.`;
-  }
-
-  return null;
+  return out.length ? out.slice(0, 2).join(' ') : null;
 }
 
 function CrowdDot({ level }) {
@@ -2655,11 +2700,25 @@ function canHoldDay(park, j, n, a) {
   return true;
 }
 
+// How bunched up the parks are: the same park on two days running costs most, two days apart a little.
+function bunching(seq) {
+  const last = {};
+  let cost = 0;
+  seq.forEach((park, k) => {
+    if (!THEME_PARKS.includes(park)) return;
+    if (last[park] !== undefined) { const gap = k - last[park]; if (gap === 1) cost += 100; else if (gap === 2) cost += 10; }
+    last[park] = k;
+  });
+  return cost;
+}
+
 // Apply the family's switches to the plan with as little change as possible. Switching day i to
-// a park that's elsewhere in the plan swaps the two days (nearest one first), so the trip keeps
-// the same parks; nothing else moves. If that park isn't in the plan, or the swap would break a
-// rule (a water park on arrival day), only day i changes. Returns every day that differs from
-// the base plan, marked as chosen (switched by the family) or moved (to make room).
+// a park that's elsewhere in the plan swaps the two days, so the trip keeps the same parks;
+// nothing else moves. Of the days it could swap with, it takes the one that keeps the parks
+// spread out, then the nearest, and it only takes a first-timer's first Magic Kingdom day if
+// there's no other. If that park isn't in the plan, or the swap would break a rule (a water park
+// on arrival day), only day i changes. Returns every day that differs from the base plan,
+// marked as chosen (switched by the family) or moved (to make room).
 function applySwitches(base, pins, a) {
   const seq = [...base];
   const n = seq.length;
@@ -2671,9 +2730,15 @@ function applySwitches(base, pins, a) {
     const old = seq[i];
     let j = -1;
     if (!(pins[i] && typeof pins[i] === 'object' && pins[i].x)) {
+      const firstMK = a.experience !== 'returning' ? seq.findIndex((park, k) => k > 0 && park === 'Magic Kingdom') : -1;
       let best = Infinity;
       seq.forEach((park, k) => {
-        if (k !== i && !fixed.has(k) && park === want && canHoldDay(old, k, n, a) && Math.abs(k - i) < best) { best = Math.abs(k - i); j = k; }
+        if (k === i || fixed.has(k) || park !== want || !canHoldDay(old, k, n, a)) return;
+        const trial = [...seq];
+        trial[i] = want;
+        trial[k] = old;
+        const score = (k === firstMK && i > k ? 1e6 : 0) + bunching(trial) * 100 + Math.abs(k - i);
+        if (score < best) { best = score; j = k; }
       });
     }
     seq[i] = want;
@@ -2737,6 +2802,7 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     let flag = detectFlag(park, i, sequence.length, a, date);
     if (mkBump.bumped && mkBump.day === i) flag = mkBump.reason;
     const plan = dayPlan(park, i, sequence.length, a, date, llmp, count, sequence);
+    if (changes.some(c => c.day === i && c.chosen)) plan.chosen = true;
     return {
       park,
       date,
@@ -3848,7 +3914,7 @@ function buildHeadline(plan, crowd, dayName) {
     if (park === 'EPCOT') return "EPCOT works as an arrival day in a way the others don't — World Showcase doesn't demand the early start, you can leave whenever you've had enough.";
     return "Arrival day. We've kept it light — get your bearings, plan the real day tomorrow.";
   }
-  if (plan.isDeparture) return "Last day. Out by mid-afternoon to make the flight, so we've put a park here that doesn't punish a half-day.";
+  if (plan.isDeparture) return plan.chosen ? "Last day. You're out by mid-afternoon to make the flight, so treat it as a half-day." : "Last day. Out by mid-afternoon to make the flight, so we've put a park here that doesn't punish a half-day.";
   const crowdLead = crowd !== null && dayName ? (
     crowd <= 3 ? `${dayName} is the quietest day in your window for ${park} — that's why it lands here. ` :
     crowd <= 5 ? `${dayName} is the best ${park} day we have. ` :
