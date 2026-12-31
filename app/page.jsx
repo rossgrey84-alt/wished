@@ -92,7 +92,9 @@ function decodePlan(token) {
     const b64 = token.replace(/-/g, '+').replace(/_/g, '/');
     const data = JSON.parse(decodeURIComponent(escape(atob(b64))));
     if (!data || data.v !== 1 || !data.a) return null;
-    return { answers: data.a, pinnedDays: data.p || {}, base: Array.isArray(data.b) ? data.b : null };
+    // 'Recommend' for Lightning Lane was merged into 'Only where it's worth it', which it always matched.
+    const answers = data.a.lightning === 'unsure' ? { ...data.a, lightning: 'smart' } : data.a;
+    return { answers, pinnedDays: data.p || {}, base: Array.isArray(data.b) ? data.b : null };
   } catch { return null; }
 }
 
@@ -1365,10 +1367,9 @@ function PropertyStep({ property, resort, transport, onProperty, onResort, onTra
 
 function LightningStep({ value, onChange }) {
   const opts = [
+    { v: 'smart', label: "Only where it's worth it", sub: "Our recommendation. We'll pick the days, mainly your first day at each busy park." },
     { v: 'always', label: 'Yes, every park day', sub: 'Multi Pass daily, plus Single Pass for the big headliners. Maximum convenience, maximum cost.' },
-    { v: 'smart', label: 'Where it earns its keep', sub: "We'll recommend per day — heavy parks and high-crowd days only." },
-    { v: 'none', label: 'Avoid it entirely', sub: 'Standby queues only. Rope drop discipline required.' },
-    { v: 'unsure', label: 'Recommend', sub: "Based on your dates and party — we'll tell you which days are worth it." },
+    { v: 'none', label: 'Avoid it entirely', sub: "Standby queues only. We'll time your days to keep the waits down." },
   ];
   return (
     <div>
@@ -4438,7 +4439,7 @@ function holidayStyle(a, days) {
   const noRest = a.restDays === 'none';
   const parkDays = days.filter(d => isParkName(d.park)).length;
 
-  if (thrill === 'all' && rhythm === 'rope' && noRest && (a.lightning === 'always' || a.lightning === 'smart')) {
+  if (thrill === 'all' && rhythm === 'rope' && noRest && a.lightning !== 'none') {
     return { name: 'Big Day Strategist', blurb: 'You came to do it all, and you have the stamina for it. This plan keeps the days long and the headliners front-loaded.' };
   }
   if (thrill === 'all') {
@@ -4524,7 +4525,7 @@ function tripShape(a, days) {
   const freeCount = days.filter(d => d.park === 'Free day').length;
   if (freeCount) cards.push({ label: 'Free days', value: a.freeDays === 'spread' ? `${freeCount}, spread out` : `${freeCount}, at the end` });
   cards.push({ label: 'Pace', value: a.intensity === 'all' ? 'High energy' : a.intensity === 'calm' ? 'Relaxed' : 'Balanced' });
-  cards.push({ label: 'Lightning Lane', value: a.lightning === 'always' ? 'Every park day' : a.lightning === 'none' ? 'Not buying' : a.lightning === 'smart' ? 'Where it counts' : "We'll advise" });
+  cards.push({ label: 'Lightning Lane', value: a.lightning === 'always' ? 'Every park day' : a.lightning === 'none' ? 'Not buying' : 'Where it\'s worth it' });
   cards.push({ label: 'Dining', value: a.dining === 'full' ? 'Sit-down most days' : a.dining === 'qs' ? 'Quick-service' : a.dining === 'mix' ? 'A few standouts' : "We'll advise" });
   cards.push({ label: 'Downtime', value: a.restDays === 'none' ? 'No rest days' : a.restDays === 'middle' ? 'A mid-trip rest' : a.restDays === 'spread' ? 'Built-in breaks' : "We'll place them" });
   cards.push({ label: 'Where you stay', value: a.property === 'on' ? (a.resort || 'On-property') : 'Off-property' });
