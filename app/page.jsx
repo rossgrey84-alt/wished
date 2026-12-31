@@ -1,6 +1,6 @@
 "use client";
 import WishLockup from './WishLockup';
-import { CLOSURES, CLOSURES_CHECKED } from './closures';
+import { CLOSURES, CLOSURES_CHECKED, WATER_PARK_CLOSURES, WATER_PARK_HORIZON_DAYS } from './closures';
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown, Heart, ArrowLeftRight, Sunrise, Sun, Moon, Pause, Play } from 'lucide-react';
 import posthog from 'posthog-js';
@@ -437,7 +437,7 @@ export default function DisneyPlanner() {
         if (numDays < 5) return true;
         if (answers.waterParkInterest === null) return false;
         if (answers.waterParkInterest === 'no') return true;
-        return answers.waterParkCount !== null && answers.waterParkOpen !== null;
+        return answers.waterParkCount !== null;
       }
       default: return false;
     }
@@ -515,10 +515,8 @@ export default function DisneyPlanner() {
             numDays={typeof answers.days === 'number' ? answers.days : 4}
             interest={answers.waterParkInterest}
             count={answers.waterParkCount}
-            open={answers.waterParkOpen}
             onInterest={v => update('waterParkInterest', v)}
             onCount={v => update('waterParkCount', v)}
-            onOpen={v => update('waterParkOpen', v)}
             onAutoSkip={() => {
               // For short trips, auto-set to 'no' and advance
               if (answers.waterParkInterest === null) update('waterParkInterest', 'no');
@@ -1443,7 +1441,7 @@ function RestDaysStep({ restDays, restDayType, onRestDays, onRestDayType }) {
   );
 }
 
-function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, onOpen }) {
+function WaterParkStep({ numDays, interest, count, onInterest, onCount }) {
   // For trips under 5 days, water parks aren't realistic — show a skip message
   if (numDays < 5) {
     return (
@@ -1471,12 +1469,6 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
         { v: 2, label: 'Two days', sub: 'Either both parks if open, or two visits to the same one.' },
       ];
 
-  const openOpts = [
-    { v: 'typhoon', label: 'Typhoon Lagoon', sub: 'The more themed of the two — more relaxed, scenic.' },
-    { v: 'blizzard', label: 'Blizzard Beach', sub: 'More slides, more thrill-focused.' },
-    { v: 'both', label: 'Both are open', sub: "You've got the full choice." },
-    { v: 'unsure', label: "Not sure — we'll flag it for you to check", sub: "Disney's calendar will confirm closer to your trip." },
-  ];
 
   return (
     <div>
@@ -1484,7 +1476,7 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
         icon={Sparkles}
         eyebrow="Question 10"
         title="Water parks?"
-        sub="Disney has two — Typhoon Lagoon and Blizzard Beach. Disney closes one at a time for refurbishment, usually in the cooler months. Typhoon Lagoon reopens on 27 January 2027, when Blizzard Beach closes for its turn."
+        sub="Disney has two, Typhoon Lagoon and Blizzard Beach, and usually closes one for refurbishment in the cooler months. We'll check which is open on your dates and put it in your plan."
       />
       <div className="mb-10">
         <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
@@ -1506,14 +1498,6 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
             </div>
           </div>
 
-          <div>
-            <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>
-              Which is open during your trip?
-            </div>
-            <div className="space-y-3">
-              {openOpts.map(o => <SelectCard key={o.v} selected={open === o.v} onClick={() => onOpen(o.v)} title={o.label} sub={o.sub} />)}
-            </div>
-          </div>
         </>
       )}
     </div>
@@ -1947,8 +1931,10 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
       {(() => {
         const style = holidayStyle(answers, days);
         const count = (name) => days.filter(d => d.park === name).length;
+        const optionalArrival = days[0] && days[0].plan && days[0].plan.optional && isParkName(days[0].park);
         const stats = [
-          [days.filter(d => isParkName(d.park)).length, 'park day', 'park days'],
+          [days.filter(d => isParkName(d.park) && !(d.plan && d.plan.optional)).length, optionalArrival ? 'full park day' : 'park day', optionalArrival ? 'full park days' : 'park days'],
+          [optionalArrival ? 1 : 0, answers.arrival === 'evening' ? 'optional arrival evening' : 'optional arrival afternoon', ''],
           [count('Water park'), 'water park day', 'water park days'],
           [count('Rest day'), 'rest day', 'rest days'],
           [count('Free day'), 'free day', 'free days'],
@@ -1983,9 +1969,15 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                 </button>
               ))}
             </div>
+            {!adjust && optionalArrival && (
+              <div className="mb-4 rounded-xl px-4 py-2.5 text-[14px] leading-relaxed" style={{ background: '#f4eff7', border: '1px solid #ddd3e6', color: '#463a59' }}>
+                <strong>Your {days.filter(d => isParkName(d.park)).length} park days</strong> are {days.filter(d => isParkName(d.park)).length - 1} full days plus the optional arrival {answers.arrival === 'evening' ? 'evening' : 'afternoon'}.{' '}
+                {days.some(d => d.park === 'Rest day' || d.park === 'Water park') ? 'Want another full park day instead? Open a rest or water park day and tap Switch this day.' : 'Want another full park day? Add a day to your trip.'}
+              </div>
+            )}
             {adjust && (
               <div className="mb-4 rounded-xl px-4 py-2.5 text-[14px] leading-relaxed" style={{ background: '#fbf2dc', border: '1px solid #dac6a5', color: '#5d4c31' }}>
-                <strong>One adjustment:</strong> {sh.parks != null && sh.P ? `${sh.parks} of your ${sh.P} park days fit.` : 'Not every park day fits.'}{' '}
+                <strong>One adjustment:</strong> {sh.parks != null && sh.P ? `${sh.parks} of your ${sh.P} park days fit${optionalArrival ? ', counting the optional arrival evening' : ''}.` : 'Not every park day fits.'}{' '}
                 <button onClick={() => setShowWhy(v => !v)} aria-expanded={showWhy} className="font-bold underline underline-offset-2 min-h-[32px]" style={{ color: '#704b1c' }}>{showWhy ? 'Hide' : 'Why?'}</button>
                 {showWhy && <span className="block mt-1">{adjust} To swap a rest or water park day for a park, open that day and tap Switch this day.</span>}
               </div>
@@ -2067,7 +2059,8 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                         <span className="text-[13px] font-semibold text-stone-500 shrink-0">
                           Day {i + 1}{d.date ? ` \u00b7 ${d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}
                         </span>
-                        {crowdPill && <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: crowdPill[0], color: crowdPill[1] }} title={d.crowdNote ? `Crowd forecast: ${crowdWord} (${d.crowdNote})` : `Crowd forecast: ${crowdWord}`}>{crowdWord}</span>}
+                        {d.plan && d.plan.optional && <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: '#ece4f0', color: '#4a3d63' }}>Optional</span>}
+                        {crowdPill && !(d.plan && d.plan.optional) && <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: crowdPill[0], color: crowdPill[1] }} title={d.crowdNote ? `Crowd forecast: ${crowdWord} (${d.crowdNote})` : `Crowd forecast: ${crowdWord}`}>{crowdWord}</span>}
                         {d.llmp === true && (
                           <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: '#f0e9d6', color: '#7b5a28' }}>⚡ Lightning Lane</span>
                         )}
@@ -2731,6 +2724,14 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
   const { sequence, changes } = applySwitches(base, pinnedDays, a);
   const mkBump = allocation._mkBump || { bumped: false };
   const fullVisits = {}; // visits on full days: arrival and flying-home days don't count
+  // Every full park day's crowd forecast, so each day's "why this day" can be checked against
+  // the family's other days at the same park.
+  const fullDayLevels = sequence.map((park, i) => {
+    const date = planDate(a, i);
+    const arrivalPartial = i === 0 && (a.arrival === 'midday' || a.arrival === 'evening');
+    const lastDay = date && a.dates && a.dates.end && dateKey(date) === a.dates.end;
+    return isParkName(park) && date && !arrivalPartial && !lastDay ? { i, park, level: crowdInfo(date, park).level, day: i + 1 } : null;
+  }).filter(Boolean);
   const built = sequence.map((park, i) => {
     // Which visit this is, counting full days only: an evening on arrival day doesn't make the
     // first proper day at that park a repeat.
@@ -2758,6 +2759,8 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     const plan = dayPlan(park, i, sequence.length, a, date, llmp, count, sequence);
     plan.crowd = info.level;
     if (changes.some(c => c.day === i && c.chosen)) plan.chosen = true;
+    else if (changes.some(c => c.day === i)) plan.moved = true;
+    plan.sameParkDays = fullDayLevels.filter(x => x.park === park && x.i !== i);
     return {
       park,
       date,
@@ -3078,6 +3081,16 @@ function closuresOn(date) {
   return CLOSURES.filter(c => key >= c.from && (c.to === null || key <= c.to));
 }
 function isRideClosed(name, date) { return closuresOn(date).some(c => c.kind === 'ride' && c.name === name); }
+// Which water parks are open on a date, from Disney's announced schedule. `confirmed` is false
+// when the date is past what Disney has published, so the plan says so instead of guessing.
+function waterParkStatus(date) {
+  const k = dateKey(date);
+  const closed = WATER_PARK_CLOSURES.filter(c => k >= c.from && (c.to === null || k <= c.to));
+  const open = ['Typhoon Lagoon', 'Blizzard Beach'].filter(pk => !closed.some(c => c.park === pk));
+  const horizon = parseISODate(CLOSURES_CHECKED); horizon.setDate(horizon.getDate() + WATER_PARK_HORIZON_DAYS);
+  return { open, closed, confirmed: date <= horizon };
+}
+
 function earlyCloseOn(park, date) { return closuresOn(date).find(c => c.kind === 'early-close' && c.park === park) || null; }
 function transportClosed(name, date) { return closuresOn(date).find(c => c.kind === 'transport' && c.name === name) || null; }
 // Ride names the plan can use on a date: anything closed is left out.
@@ -3146,16 +3159,27 @@ function allocateParks(a) {
   const waterParkDays = Math.max(0, totalWaterParks - restsAreWaterParks); // dedicated (non-rest) water park days
   const waterParksTrimmed = Math.max(0, wantWaterParks - totalWaterParks); // requested but cut to protect parks
   const parkDayCount = numDays - restDayCount - waterParkDays - travelDays;
+  // Landing at midday or in the evening, arrival day is a take-it-or-leave-it bonus: EPCOT, open
+  // latest, if anyone has the energy. It sits outside the park rotation, so the full days still
+  // get every park, and it never uses up a family's visit to a park.
+  const optionalArrival = (arrival === 'midday' || arrival === 'evening') && parkDayCount >= 2;
+  const rotation = optionalArrival ? parkDayCount - 1 : parkDayCount;
   let parkSequence = [];
-  if (parkDayCount <= 4) {
-    parkSequence = priority.slice(0, parkDayCount);
+  if (rotation <= 4) {
+    parkSequence = priority.slice(0, rotation);
+    // A first-timer always gets Magic Kingdom, even at the calmest pace on a short trip, unless
+    // the only park day is arrival day (Magic Kingdom never goes on arrival day).
+    if (a.experience !== 'returning' && rotation >= 1 && !parkSequence.includes('Magic Kingdom')
+      && (rotation >= 2 || day1NonPark || optionalArrival)) {
+      parkSequence[parkSequence.length - 1] = 'Magic Kingdom';
+    }
   } else {
     parkSequence = [...priority];
-    const remaining = parkDayCount - 4;
+    const remaining = rotation - 4;
     // Repeats go round the parks evenly: each extra day goes to the park with the fewest visits so
     // far, ties broken by what suits this family. On a trip of up to two weeks Magic Kingdom stops
     // at three days, so a 14-day trip is three or four of each park, not four Magic Kingdoms.
-    const cap = Math.ceil(parkDayCount / 4);
+    const cap = Math.ceil(rotation / 4);
     const mkCap = numDays <= 14 ? Math.min(3, cap) : cap;
     const repeatOrder = hasYoungKids
       ? ['Magic Kingdom', 'EPCOT', 'Animal Kingdom', 'Hollywood Studios']
@@ -3244,7 +3268,10 @@ function allocateParks(a) {
   let parkIdx = 0;
   const lockedPositions = {}; // dayIdx -> 'Water park' | 'Rest day' (must not be moved by sequencer)
   for (let dayIdx = allocation.length; dayIdx < numDays; dayIdx++) {
-    if (restDayPositions.includes(dayIdx)) {
+    if (optionalArrival && dayIdx === 0) {
+      allocation.push('EPCOT');
+      lockedPositions[0] = 'EPCOT';
+    } else if (restDayPositions.includes(dayIdx)) {
       const type = a.restDayType === 'waterpark' ? 'Water park' : 'Rest day';
       allocation.push(type);
       lockedPositions[dayIdx] = type;
@@ -3671,6 +3698,7 @@ function dayPlan(park, i, n, a, date, llmp, visitNumber, sequence = []) {
   plan.closesEarly = earlyCloseOn(park, date);
   const shortArrival = plan.isArrival && (arrival === 'midday' || arrival === 'evening');
   if (shortArrival) {
+    plan.optional = true;                                  // take it or leave it: nothing depends on it
     plan.start = arrival;                                  // 'midday' | 'evening' arrival visit
     plan.evening = arrival === 'evening' || !plan.earlyEvenings ? park : null;
   } else if (plan.isArrival) {
@@ -3814,18 +3842,27 @@ function generateRationale(plan, a, date) {
     return {
       headline: "Arrival day. You're getting in late — no parks tonight.",
       morning: "Travel.",
-      afternoon: "Land, get to the resort, check in. If you're early enough, drop bags and explore the resort grounds.",
+      afternoon: onProperty ? "Land, get to the resort, check in. If you're early enough, drop bags and explore the resort grounds." : "Land, collect the car or your transfer, and check in at your hotel.",
       evening: onProperty ? "Resort dinner — somewhere relaxed near where you're staying. Early to bed; the real trip starts tomorrow." : "Dinner near your hotel. Early night.",
     };
   }
   const cool = weatherSeason(date) === 'cool';
   if (park === 'Water park') {
-    const openPref = a.waterParkOpen;
+    // Which park, from Disney's announced schedule, not from the family.
+    const wp = date ? waterParkStatus(date) : { open: [], closed: [], confirmed: false };
+    const fmt = (k) => parseISODate(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
     let headline;
-    if (openPref === 'typhoon') headline = "Typhoon Lagoon day — the one you told us was open. Different rhythm, different rules.";
-    else if (openPref === 'blizzard') headline = "Blizzard Beach day — the one you told us was open. Different rhythm, different rules.";
-    else if (openPref === 'both') headline = "Water park day. Because you said both are open, take your pick on the day — Typhoon Lagoon for theming, Blizzard Beach for slides.";
-    else headline = "Water park day. You weren't sure which is open for your dates, so check Disney's calendar to confirm Typhoon Lagoon or Blizzard Beach before you go.";
+    if (wp.confirmed && wp.open.length === 1) {
+      const shut = wp.closed[0];
+      const reopens = shut.to ? (() => { const r = parseISODate(shut.to); r.setDate(r.getDate() + 1); return fmt(dateKey(r)); })() : null;
+      headline = `${wp.open[0]} day. It's the water park open on your dates: ${shut.park} is closed for refurbishment${reopens ? ` and reopens on ${reopens}` : ', and Disney hasn\'t announced when it reopens'}.`;
+    } else if (wp.confirmed && wp.open.length === 2) {
+      headline = "Water park day. Both are open, so take your pick: Typhoon Lagoon for the wave pool and theming, Blizzard Beach for the slides.";
+    } else if (wp.confirmed && !wp.open.length) {
+      headline = "Water park day, but Disney's schedule has both water parks closed on this date. Swap it for a rest day or a park.";
+    } else {
+      headline = `Water park day. Disney hasn't published its water park schedule for your dates yet${wp.open.length ? `; as things stand, ${wp.open.join(' and ')} ${wp.open.length > 1 ? 'are' : 'is'} open` : ''}. Check closer to the time.`;
+    }
     const late = plan.rhythm === 'late';
     return {
       headline,
@@ -3833,11 +3870,11 @@ function generateRationale(plan, a, date) {
         ? "Roll in mid-morning: the opening rush has thinned by then. Wear swimwear under your clothes."
         : "Arrive around opening — slides queue up faster than rides do, so the early-morning advantage is real. Wear swimwear under your clothes.",
       afternoon: cool
-        ? "The water is heated, but the air can feel cool at this time of year, so pack something warm for when you get out. If the forecast looks cold, swap this day with another. Cabana hire (~$300+) is the splurge that makes this a different experience."
+        ? "The water is heated, but the air can feel cool at this time of year, so pack something warm for when you get out. Disney closes its water parks on cold days, sometimes at short notice: if that happens, open this day and switch it to a rest day or a park. Cabana hire (~$300+) is the splurge that makes this a different experience."
         : "Stay through the heat — the water keeps everyone cool and queues are shortest mid-afternoon. Cabana hire (~$300+) is the splurge that makes this a different experience.",
-      evening: plan.earlyEvenings || plan.rhythm === 'morning'
+      evening: plan.earlyEvenings || plan.rhythm === 'morning' || a.hopper !== 'yes'
         ? "Most families are done after a water park. Head back for a quiet dinner and an early night."
-        : "Most families are done after a water park — out by 4-5pm for a quieter night. If energy's holding up and you have Park Hopper, you could hop to a park for the evening.",
+        : "Most families are done after a water park, out by 4 or 5pm for a quieter night. If energy's holding up, your Park Hopper lets you head to a park for the evening.",
     };
   }
   if (park === 'Rest day') {
@@ -3846,7 +3883,7 @@ function generateRationale(plan, a, date) {
       return {
         headline: "Rest day — morning off, evening park visit.",
         morning: "Sleep in. Pool morning.",
-        afternoon: "Late lunch at the resort. Get ready for an evening park trip.",
+        afternoon: `Late lunch at the ${plan.onProperty ? 'resort' : 'hotel'}. Get ready for an evening park trip.`,
         evening: plan.earlyEvenings
           ? "A few hours at Magic Kingdom or Hollywood Studios from late afternoon, out by 8pm: a couple of rides and dinner."
           : "Evening at Magic Kingdom or Hollywood Studios — fireworks viewing, a few rides on the way out.",
@@ -3857,14 +3894,14 @@ function generateRationale(plan, a, date) {
         headline: "Half-day park — morning only, then rest.",
         morning: plan.rhythm === 'late' ? `The park nearest your ${plan.onProperty ? 'resort' : 'hotel'} from late morning. Out by 2pm.` : `Rope drop the park nearest your ${plan.onProperty ? 'resort' : 'hotel'}. Out by 1pm.`,
         afternoon: "Pool afternoon.",
-        evening: hasYoungKids ? "Early dinner at the resort." : "Resort dinner or a quiet off-property meal.",
+        evening: plan.onProperty ? (hasYoungKids ? "Early dinner at the resort." : "Resort dinner or a quiet meal out.") : (hasYoungKids ? "Early dinner near your hotel." : "A quiet dinner near your hotel."),
       };
     }
     return {
       headline: "Rest day. The smartest day of the trip.",
-      morning: "Sleep in. Pool morning. The kids will thank you and the next park day will go better.",
-      afternoon: "Disney Springs if you want to be out — free entry, decent food. Otherwise stay at the resort.",
-      evening: hasYoungKids ? "Early dinner, early night. Reset for the next park day." : "Resort restaurant or off-property for something different.",
+      morning: `Sleep in. Pool morning. ${(plan.party.kids || 0) + (plan.party.under3 || 0) + (plan.party.teens || 0) > 0 ? 'Everyone will thank you, and' : 'You will thank yourselves, and'} the next park day will go better.`,
+      afternoon: `Disney Springs if you want to be out: free entry, decent food. Otherwise stay at the ${plan.onProperty ? 'resort' : 'hotel'}.`,
+      evening: hasYoungKids ? "Early dinner, early night. Reset for the next park day." : plan.onProperty ? "Resort restaurant, or somewhere off-property for something different." : "Dinner somewhere relaxed near your hotel.",
     };
   }
   const crowd = date ? estimateCrowd(date, park) : null;
@@ -3885,19 +3922,41 @@ function buildHeadline(plan, crowd, dayName) {
   const { park, visitNumber } = plan;
   const hasYoungKids = plan.party.kids > 0 || plan.party.under3 > 0;
   const children = hasYoungKids;
-  if (plan.start === 'evening') return `Arrival day. You're getting in late afternoon — ${park} is the right shout for a relaxed evening visit, if everyone still has the energy.`;
-  if (plan.start === 'midday') return `Arrival day. You're getting in midday — half-day at ${park}, taking it easy.`;
+  const busyNow = (plan.crowd != null ? plan.crowd : crowd) >= 7;
+  if (plan.start === 'evening') return busyNow
+    ? `Arrival day, and tonight is optional. ${park} is forecast busy tonight, so if you go, keep it to a wander and dinner. If not, settle in: nothing in the plan depends on it.`
+    : `Arrival day, and tonight is optional. If anyone still has the energy, ${park} is easy to dip into for an evening. If not, settle in: nothing in the plan depends on it.`;
+  if (plan.start === 'midday') return busyNow
+    ? `Arrival day, and the afternoon is optional. ${park} is forecast busy today, so if you go, keep it to a few easy hours. If not, settle in: nothing in the plan depends on it.`
+    : `Arrival day, and the afternoon is optional. ${park} is there if you're up for a few easy hours. If not, settle in: nothing in the plan depends on it.`;
   if (plan.isArrival) {
     if (park === 'Animal Kingdom') return "An easy first day. Animal Kingdom closes earlier than the others, and a half-day here is the gentlest landing.";
     if (park === 'EPCOT') return "EPCOT works as an arrival day in a way the others don't — World Showcase doesn't demand the early start, you can leave whenever you've had enough.";
     return "Arrival day. We've kept it light — get your bearings, plan the real day tomorrow.";
   }
   if (plan.isDeparture) return plan.chosen ? "Last day. You're out by mid-afternoon to make the flight, so treat it as a half-day." : "Last day. Out by mid-afternoon to make the flight, so we've put a park here that doesn't punish a half-day.";
-  const crowdLead = crowd !== null && dayName ? (
-    crowd <= 3 ? `${dayName} is the quietest day in your window for ${park} — that's why it lands here. ` :
-    crowd <= 5 ? `${dayName} is the best ${park} day we have. ` :
-    crowd >= 8 ? `${dayName} won't be quiet, but it's the best slot for ${park} given the rest of your week. ` : ''
-  ) : '';
+  // Why this day, stated only as far as it's true. A day the family chose, or that moved to make
+  // room, never claims Wished picked it; a "quietest" claim is checked against their other days.
+  const level = plan.crowd != null ? plan.crowd : crowd;
+  const others = plan.sameParkDays || [];
+  const word = (l) => l <= 3 ? 'quieter' : l <= 5 ? 'moderate' : l <= 7 ? 'busy' : 'peak';
+  let crowdLead = '';
+  if (level != null && dayName) {
+    if (plan.chosen) {
+      const ref = others.length ? others.reduce((m, o) => (o.level < m.level ? o : m), others[0]) : null;
+      crowdLead = `You chose ${dayName} for ${park}. ` + (ref && ref.level < level
+        ? `It's forecast busier than your other ${park} ${others.length > 1 ? 'days' : 'day'}: Day ${ref.day} is ${word(ref.level)}. `
+        : ref && ref.level > level ? `It's forecast quieter than your other ${park} ${others.length > 1 ? 'days' : 'day'}. ` : level >= 8 ? "It's forecast busy. " : '');
+    } else if (plan.moved) {
+      crowdLead = `This day moved to make room for your change. `;
+    } else if (others.length && others.every(o => o.level > level)) {
+      crowdLead = `${dayName} is the quietest of your ${park} days. `;
+    } else if (!others.length && level <= 3) {
+      crowdLead = `${dayName} is forecast quieter than most days for ${park}. `;
+    } else if (level >= 8) {
+      crowdLead = `${dayName} is forecast busy at ${park}. `;
+    }
+  }
   if (plan.repeat && visitNumber >= 4) return crowdLead + `${visitOrdinal(visitNumber)} ${park} day. You know the park well by now, so this one is yours to shape.`;
   if (plan.repeat && visitNumber === 3) {
     if (park === 'Magic Kingdom') return crowdLead + "Third Magic Kingdom day. No list to get through now: this one is for favourites and the things you spotted on the way past.";
@@ -3906,7 +3965,7 @@ function buildHeadline(plan, crowd, dayName) {
     return crowdLead + `Third ${park} day. Go slowly and see the parts you've walked past.`;
   }
   if (plan.repeat) {
-    if (park === 'Magic Kingdom') return crowdLead + "Second Magic Kingdom day — and there's still plenty to do. We've routed this one differently to the first.";
+    if (park === 'Magic Kingdom') return crowdLead + "Second Magic Kingdom day, and there's still plenty to do.";
     if (park === 'EPCOT') return crowdLead + "Second EPCOT day. The first wasn't enough — this one's for everything you didn't get to.";
     if (park === 'Hollywood Studios') return crowdLead + "Second Hollywood Studios day — usually because the first was too short to do Galaxy's Edge properly.";
     return crowdLead + `Second ${park} day. Whatever you missed last time, this is your shot.`;
@@ -3918,9 +3977,9 @@ function buildHeadline(plan, crowd, dayName) {
   }
   if (park === 'EPCOT') return crowdLead + "EPCOT rewards a longer, slower day. The big rides at the front of the park in the morning, then drift into World Showcase.";
   if (park === 'Hollywood Studios') {
-    if (plan.intensity === 'split' && children) return crowdLead + "The most ride-dense park in the resort, and the one Rider Switch was made for.";
+    if (plan.intensity === 'split' && children) return crowdLead + "The most ride-dense park in Walt Disney World, and the one Rider Switch was made for.";
     if (plan.intensity === 'calm') return crowdLead + "Galaxy's Edge, Toy Story Land, and Mickey & Minnie's Runaway Railway carry it for a calmer party.";
-    return crowdLead + "Hollywood Studios is the most ride-dense park in the resort and the most punishing if you don't plan.";
+    return crowdLead + "Hollywood Studios is the most ride-dense park in Walt Disney World and the most punishing if you don't plan.";
   }
   if (park === 'Animal Kingdom') return crowdLead + "Animal Kingdom closes earlier and feels different — it's a park designed to be wandered.";
   return crowdLead;
@@ -3930,8 +3989,8 @@ function buildMorning(plan) {
   const { park, visitNumber } = plan;
   const show = plan.party.kids > 0 || plan.party.under3 > 0;
   const h = (name) => withHeight(name, show);
-  if (plan.start === 'evening') return "Travel and check in. Get to the resort, drop bags, eat early.";
-  if (plan.start === 'midday') return "Travel. Land, get to the resort, drop bags as fast as you can.";
+  if (plan.start === 'evening') return "Travelling. You land in the afternoon, so allow two to three hours from landing to your door: passport control, bags and the drive.";
+  if (plan.start === 'midday') return `Travelling. You land around midday, so allow two to three hours from landing to your door: passport control, bags and the drive. Check in and drop your bags at the ${plan.onProperty ? 'resort' : 'hotel'}.`;
   if (plan.start === 'lunch') return "Get to the park around lunch. Don't try to do too much.";
   const llTargets = plan.ll ? openRides(getLLTargets(park, plan.intensity), plan.date) : [];
   const singlePick = plan.singlePassOk ? getSinglePassPick(park, plan.intensity) : null;
@@ -3988,8 +4047,8 @@ function buildMorning(plan) {
 function buildAfternoon(plan, cool) {
   const { park, visitNumber } = plan;
   const gentle = plan.intensity === 'family' || plan.intensity === 'calm';
-  if (plan.start === 'evening') return "Resort check-in. Maybe pool for an hour if there's time.";
-  if (plan.start === 'midday') return `Get to ${park} by 3pm. Head straight for one or two headliners on standby.`;
+  if (plan.start === 'evening') return `Check in at the ${plan.onProperty ? 'resort' : 'hotel'}, eat early, and see how everyone feels.`;
+  if (plan.start === 'midday') return `If you're going, get to ${park} by mid-afternoon and pick one or two rides on standby.`;
   if (plan.isDeparture) return "Hit the things you missed, then go.";
   const back = plan.evening === park ? `come back to ${park} this evening` : plan.evening ? `you'll head out again this evening, but to ${plan.evening} rather than back here` : 'the evening is yours';
   if (plan.midday === 'resort' || plan.midday === 'hotel') {
@@ -4037,14 +4096,16 @@ function buildEvening(plan) {
   const show = plan.party.kids > 0 || plan.party.under3 > 0;
   const h = (name) => withHeight(name, show);
   const by8 = plan.until === '8pm';
-  if (plan.start === 'evening') return `Evening at ${park}. Pick one or two headliners on standby${by8 ? ' and head back by 8pm' : ''}.`;
-  if (plan.start === 'midday') return by8 || !plan.evening ? 'Head back by 8pm and get an early night.' : 'Stay through to closing if you can.';
-  if (plan.isArrival) return "Dinner at the resort or somewhere off-park. Early to bed.";
+  if (plan.start === 'evening') return park === 'EPCOT'
+    ? `Optional: an evening at EPCOT. Wander World Showcase and pick a ride or two on standby${by8 ? ', back by 8pm' : ''}, or skip it and get an early night.`
+    : `Optional: an evening at ${park}. Pick a ride or two on standby${by8 ? ', back by 8pm' : ''}, or skip it and get an early night.`;
+  if (plan.start === 'midday') return by8 || !plan.evening ? 'Head back by 8pm and get an early night.' : "Stay as long as everyone's enjoying it, then an early night.";
+  if (plan.isArrival) return plan.onProperty ? "Dinner at the resort or somewhere off-park. Early to bed." : "Dinner near your hotel. Early to bed.";
   if (plan.isDeparture) return "";
   if (!plan.evening) {
-    if (plan.closesEarly) return `${park} closes early today, at ${plan.closesEarly.time}, so there's no evening here: dinner at the resort or Disney Springs instead.`;
+    if (plan.closesEarly) return `${park} closes early today, at ${plan.closesEarly.time}, so there's no evening here: dinner ${plan.onProperty ? 'at the resort' : 'near your hotel'} or Disney Springs instead.`;
     if (plan.midday === 'leave') return 'A free evening: dinner near your hotel, or Disney Springs if you want to be out.';
-    if (plan.rhythm === 'split' && park === 'Animal Kingdom') return "Animal Kingdom closes early, so the evening is yours: dinner at the resort or Disney Springs.";
+    if (plan.rhythm === 'split' && park === 'Animal Kingdom') return `Animal Kingdom closes early, so the evening is yours: dinner ${plan.onProperty ? 'at the resort' : 'near your hotel'} or Disney Springs.`;
     return '';
   }
   const ev = plan.evening;
@@ -4078,7 +4139,7 @@ function buildEvening(plan) {
       const name = plan.partyNight === 'christmas' ? 'Christmas Party' : 'Halloween Party';
       return `Tonight is a ${name} night — the park closes to day-ticket guests at 6pm and the regular fireworks don't run. Be out by 6, or you'll need a separate party ticket. Save the fireworks for another evening.`;
     }
-    return returning + (plan.lateEvenings || plan.rhythm === 'rope' || plan.rhythm === 'split' ? "Stay for Happily Ever After fireworks — book a viewing spot 60-90 minutes early on the hub grass." : "Watch fireworks if you can.");
+    return returning + (plan.lateEvenings || plan.rhythm === 'rope' || plan.rhythm === 'split' ? "Stay for Happily Ever After fireworks — find a viewing spot on the hub grass 60 to 90 minutes before it starts." : "Watch fireworks if you can.");
   }
   if (park === 'Hollywood Studios') return returning + (plan.lateEvenings ? "Fantasmic at 8pm or 9pm — get there 45 minutes early." : gentle ? `Ride ${h('Rise of the Resistance')} or Mickey & Minnie's Runaway Railway in the last hour.` : `Ride ${h('Rise of the Resistance')} or ${h('Tower of Terror')} in the last hour.`);
   if (park === 'EPCOT') return returning + (plan.lateEvenings ? "Eat your way around World Showcase. Stay for the lagoon show." : "World Showcase is the dinner.");
@@ -4356,9 +4417,9 @@ function daySlots(day, a, idx, total) {
   const ll = day.llmp === true;
   let am, mid, eve;
   if (plan.start === 'evening' || plan.start === 'midday') {
-    am = { label: 'Arrive & check in', kind: 'travel' };
-    mid = plan.start === 'midday' ? { label: p, kind: p } : { label: onProperty ? 'Settle / pool' : 'Settle in', kind: 'free' };
-    eve = plan.evening ? { label: plan.until === '8pm' ? `${p} till 8pm` : p, kind: p } : { label: 'Early night', kind: 'free' };
+    am = { label: 'Travelling', kind: 'travel' };
+    mid = plan.start === 'midday' ? { label: `Check in, then optional ${p}`, kind: p } : { label: 'Land and check in', kind: 'travel' };
+    eve = plan.evening ? { label: plan.start === 'evening' ? `Optional: ${p}` : plan.until === '8pm' ? `${p} till 8pm` : p, kind: p } : { label: 'Early night', kind: 'free' };
   } else if (plan.start === 'lunch') {
     am = { label: 'Arrive & check in', kind: 'travel' };
     mid = { label: p, kind: p };
@@ -4404,7 +4465,7 @@ function dayFocus(d, i, total, a) {
   const pace = dayPace({ ...plan, crowd: plan.crowd != null ? plan.crowd : d.crowd });
   const nth = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh'][plan.visitNumber] || 'Another';
   let lead;
-  if (pace === 'arrival') lead = plan.start === 'lunch' ? 'Arrival day: in by lunch, taking it easy' : plan.start === 'midday' ? 'Arrival day: an easy afternoon in the park' : plan.evening ? 'Arrival day: a few hours this evening, if energy allows' : 'Arrival day: settle in, early night';
+  if (pace === 'arrival') lead = plan.start === 'lunch' ? 'Arrival day: in by lunch, taking it easy' : plan.start === 'midday' ? `Optional: an easy afternoon at ${p}, or settle in` : plan.evening ? `Optional: ${p} this evening, or settle in` : 'Arrival day: settle in, early night';
   else if (pace === 'departure') lead = 'A last few hours, then the flight home';
   else if (pace === 'late') lead = 'Late start, in by 11am';
   else if (pace === 'push') lead = 'First visit: be there for opening';
@@ -4449,30 +4510,34 @@ function dayLabel(park, a) {
 function holidayStyle(a, days) {
   const p = a.party || {};
   const under3 = (p.under3 || 0) > 0;
-  const youngKids = under3 || (p.kids || 0) > 0;
   const thrill = a.intensity;
   const rhythm = resolveRhythm(a);
   const noRest = a.restDays === 'none';
   const parkDays = days.filter(d => isParkName(d.park)).length;
-
-  if (thrill === 'all' && rhythm === 'rope' && noRest && a.lightning !== 'none') {
-    return { name: 'Big Day Strategist', blurb: 'You came to do it all, and you have the stamina for it. This plan keeps the days long and the headliners front-loaded.' };
-  }
-  if (thrill === 'all') {
-    return { name: 'Ride-Focused Planner', blurb: 'The headliners come first; everything else is built around protecting your shot at them.' };
-  }
-  if (thrill === 'calm' && (rhythm === 'morning' || rhythm === 'late' || !noRest)) {
-    return { name: 'Slow Magic Seeker', blurb: "You're here for the atmosphere, not the queue times. This plan protects the calm and skips the scramble." };
-  }
-  if (youngKids && (thrill === 'family' || thrill === 'calm' || thrill === 'split') && !noRest) {
-    return { name: 'Easygoing Family', blurb: rhythm === 'rope'
-      ? 'Built around little legs: early starts while everyone is fresh, then proper downtime so no one melts down by day three.'
-      : 'Built around little legs and slower mornings, with proper downtime so no one melts down by day three.' };
-  }
-  if ((thrill === 'all' || thrill === 'family') && noRest && parkDays >= 5) {
-    return { name: 'Full-Throttle Explorer', blurb: 'No rest days and plenty of park time — this plan keeps the pace up while landing the big days in the right order.' };
-  }
-  return { name: 'Balanced Explorer', blurb: 'A bit of everything — thrills, downtime, and room to breathe. This plan balances the must-dos with the energy to enjoy them.' };
+  const restN = days.filter(d => d.park === 'Rest day').length;
+  // The name says who the plan is for; the description says how the days run, from the pace the
+  // family chose. Nothing about ages unless they told us there's an under-3.
+  let name;
+  if (thrill === 'all' && rhythm === 'rope' && noRest && a.lightning !== 'none') name = 'Big Day Strategist';
+  else if (thrill === 'all') name = 'Ride-Focused Planner';
+  else if (thrill === 'split') name = 'Big Rides, Balanced Days';
+  else if (thrill === 'calm') name = 'Slow Magic Seeker';
+  else if (noRest && parkDays >= 5) name = 'Full-Throttle Explorer';
+  else if (thrill === 'family') name = under3 ? 'Little Ones First' : 'Easygoing Family';
+  else name = 'Balanced Explorer';
+  const pace = {
+    rope: 'Early starts for the big rides while the queues are short, then the day eases off.',
+    split: 'Start early for the priority rides, recharge in the afternoon, and come back for the evenings when it suits you.',
+    late: 'Later starts and long evenings, with the big rides saved for when the queues drop.',
+    morning: 'Mornings in the parks while they are quieter, and the afternoons off.',
+  }[rhythm] || 'Early starts for the big rides, then the day eases off.';
+  const extras = [];
+  if (thrill === 'split') extras.push('Rider Switch is built into the big rides, so whoever waits out doesn\'t queue twice');
+  if (under3) extras.push('naps and buggy breaks have room');
+  if (restN) extras.push(`${restN === 1 ? 'a rest day keeps' : `${restN} rest days keep`} the energy up`);
+  else if (noRest) extras.push('no rest days, so the heavy parks are spaced out');
+  const tail = extras.length ? ` ${extras.join(', and ').replace(/^./, c => c.toUpperCase())}.` : '';
+  return { name, blurb: pace + tail };
 }
 
 // Watch Outs — short, titled advisory blocks. Each fires only when the user's real inputs and the
@@ -4521,7 +4586,11 @@ function watchOuts(a, days) {
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const when = `${opens.toLocaleDateString('en-GB', { weekday: 'long' })} ${opens.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}${opens.getFullYear() !== today.getFullYear() ? ` ${opens.getFullYear()}` : ''}`;
       const onSite = a.property === 'on';
-      if (opens <= today) out.push({ title: 'Booking sit-down meals', body: onSite
+      const lastOpens = a.dates.end ? parseISODate(a.dates.end) : null;
+      if (lastOpens) lastOpens.setDate(lastOpens.getDate() - 60);
+      const allOpen = opens <= today && (onSite || (lastOpens && lastOpens <= today));
+      if (allOpen) out.push({ title: 'Booking sit-down meals', body: `Table-service bookings are open for every date of your trip${onSite ? ', and as a Disney hotel guest you can book your whole stay (up to 10 nights)' : ''}. Book the ones you care about soon: the popular tables go early.` });
+      else if (opens <= today) out.push({ title: 'Booking sit-down meals', body: onSite
         ? "Table-service bookings are already open for your dates, and as a Disney hotel guest you can book your whole stay now (up to 10 nights). Book the ones you care about soon: the popular tables go early."
         : "Table-service bookings are already open for the start of your trip, and each later date opens 60 days ahead at 6am Florida time, usually 11am in the UK. Book the ones you care about soon: the popular tables go early." });
       else out.push({ title: 'Booking sit-down meals', body: onSite
@@ -4530,7 +4599,10 @@ function watchOuts(a, days) {
     }
   }
   if (a.arrival === 'evening' || a.arrival === 'midday') {
-    out.push({ title: 'Arrival day', body: "Keep it light. The plan saves the full days for once you've landed and settled — don't force a big park day on top of travel." });
+    const opt = days && days[0] && days[0].plan && days[0].plan.optional;
+    out.push({ title: 'Arrival day', body: opt
+      ? `Treat it as a bonus. ${days[0].park} is there if you've got the energy${a.arrival === 'evening' ? ' this evening' : ''}, but nothing in the plan depends on it: your first proper park day is the next morning.`
+      : "Keep it light. The plan saves the full days for once you've landed and settled — don't force a big park day on top of travel." });
   }
   if (a.property === 'off' && rhythm === 'split') {
     out.push(a.offPropertyTransport === 'rental'
@@ -4577,7 +4649,15 @@ function generateStrategy(a, days) {
   const out = [];
 
   // 1. Opening move
-  if (firstPark) {
+  if (days[0] && days[0].plan && days[0].plan.optional && isPark(days[0].park)) {
+    out.push({
+      decision: 'Treat arrival day as optional.',
+      why: (days[0].crowd || 0) >= 7
+        ? `${days[0].park} is forecast busy ${a.arrival === 'evening' ? 'tonight' : 'today'}${days[0].crowdNote ? ` (${days[0].crowdNote})` : ''}, so if you go, keep it to a wander and dinner. If not, settle in. Your first proper park day is the next morning, and nothing in the plan depends on it.`
+        : `${days[0].park} is easy to dip into ${a.arrival === 'evening' ? 'for an evening' : 'for a few hours'} if you've still got energy. If not, settle in. Your first proper park day is the next morning, and nothing in the plan depends on it.`,
+      day: 0,
+    });
+  } else if (firstPark) {
     let why;
     if (firstPark.park === 'EPCOT' && mkDay && mkDay !== firstPark) {
       why = "It's a low-pressure opener — World Showcase is at its best in the evening — so you ease in here and save the heavier ride days for once you're settled and ready to go harder.";
@@ -4634,8 +4714,8 @@ function generateStrategy(a, days) {
       why: parkDays.some(d => d.llRepeat)
         ? "You've got more than one day at each park, so you'll ride the big ones without it. Keep the money."
         : resolveRhythm(a) === 'late'
-          ? "Your week is quiet enough that the last two hours cover the big rides. Keep the money."
-          : "Your week is quiet enough that an early start covers the big rides. Keep the money.",
+          ? "Your dates are quiet enough that the last two hours usually cover the big rides. Keep the money."
+          : "Your dates are quiet enough that an early start usually covers the big rides. Keep the money.",
     });
   } else if (a.lightning === 'always') {
     const heavy = llDays.filter(d => (d.crowd || 0) >= 6);
@@ -4647,32 +4727,42 @@ function generateStrategy(a, days) {
     });
   } else {
     const buyList = llDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
-    const skipDays = parkDays.filter(d => !llDays.includes(d)); // park days only: rest and water park days never needed it
+    const skipDays = parkDays.filter(d => !llDays.includes(d) && !(d.plan && d.plan.optional)); // full park days only
     const skipList = skipDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
-    const most = llDays.length >= Math.ceil(parkDays.length * 0.7);
+    const fullParkDays = parkDays.filter(d => !(d.plan && d.plan.optional));
+    const most = llDays.length >= Math.ceil(fullParkDays.length * 0.7);
     const repeats = parkDays.some(d => d.llRepeat);
-    const freeWay = resolveRhythm(a) === 'late' ? 'the last two hours get' : 'an early start gets';
+    const standbyWay = resolveRhythm(a) === 'late' ? 'the last two hours of the day' : 'early starts';
+    const one = llDays.length === 1 ? llDays[0] : null;
     out.push({
-      decision: repeats ? "Buy Lightning Lane on your first day at each busy park."
+      decision: one ? `Buy Lightning Lane on one day: Day ${days.indexOf(one) + 1}, ${one.park}.`
+        : repeats ? "Buy Lightning Lane on your first day at each busy park."
         : most ? "Buy Lightning Lane on most park days, not all." : "Buy Lightning Lane only on the days that earn it.",
-      why: repeats
-        ? `That's when it earns its keep. By your second visit you've done the headliners, and ${freeWay} you the rest for free.`
-        : most
-          ? "Your dates are busy, so it pays for itself on most days. Skip it on the shorter or quieter days listed."
-          : `It's worth it on your busiest days. On the others, ${freeWay} you the same rides for free.`,
+      why: one
+        ? `It's the day it's most worth paying for${one.crowdNote ? ` (${one.crowdNote})` : one.crowd >= 7 ? ', with busy crowds forecast' : ''}. Your other park days are forecast quiet enough for standby, with ${standbyWay} doing the work.${parkDays.some(d => d.llRepeat) ? ' Second visits rarely need it: you will have done the headliners.' : ''}`
+        : repeats
+          ? `That's when it earns its keep. By your second visit you'll have done most of the headliners, and ${standbyWay} usually cover what's left on standby.`
+          : most
+            ? "Your dates are busy, so it pays for itself on most days. Skip it on the shorter or quieter days listed."
+            : `It's worth it on your busiest days. On the others, ${standbyWay} usually do the job on standby.`,
       buyList,
       skipList,
     });
   }
 
-  // 4. Rest day
-  if (restDay && wd(restDay)) {
+  // 4. Rest days: every one of them, by date, in words that fit where the family is staying
+  const restDays = days.filter(d => d.park === 'Rest day' && d.date);
+  if (restDays.length) {
+    const list = restDays.map(wd);
+    const dates = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+    const kind = a.restDayType === 'evening' ? 'half days: a park in the morning, then the pool'
+      : a.restDayType === 'morning' ? 'slow days: a lie-in and the pool, then a park in the evening'
+      : a.property === 'on' ? 'resort days' : 'rest days';
+    const kindOne = kind.replace('days', 'day').replace('half days', 'half day').replace('slow days', 'slow day');
     out.push({
-      decision: a.restDayType === 'evening' ? `Take ${wd(restDay)} as a half day: a park in the morning, then the pool.`
-        : a.restDayType === 'morning' ? `Take ${wd(restDay)} slowly: a lie-in and the pool, then a park in the evening.`
-        : `Take ${wd(restDay)} as a resort day.`,
-      why: `On a ${numDays}-day trip, one planned breather is the difference between finishing strong and limping to the end.`,
-      day: days.indexOf(restDay),
+      decision: restDays.length === 1 ? `Keep ${dates} as a ${kindOne}.` : `Keep ${dates} as ${kind}.`,
+      why: `On a ${(a.dates && a.dates.start && a.dates.end) ? tripSpan(a) : numDays}-day trip, ${restDays.length === 1 ? 'one planned breather is' : `${restDays.length} planned rest days are`} the difference between finishing strong and limping to the end.`,
+      day: days.indexOf(restDays[0]),
     });
   }
 
@@ -4689,7 +4779,7 @@ function generateStrategy(a, days) {
     } : {
       day: days.indexOf(peakDay),
       decision: `Be at the gate before opening on ${wd(peakDay)}.`,
-      why: `${peakDay.park} is your busiest forecast${peakDay.crowdNote ? ` (${peakDay.crowdNote})` : ''}. The first hour there is worth three in the afternoon.`,
+      why: `${peakDay.park} is your busiest forecast${peakDay.crowdNote ? ` (${peakDay.crowdNote})` : ''}. The first hour there is the most valuable of the day.`,
     });
   }
 
@@ -4708,11 +4798,11 @@ function generateSummary(a, days) {
   const peakDay = days && days.length ? days.reduce((max, d) => (d.crowd || 0) > (max.crowd || 0) ? d : max, days[0]) : null;
   let lead;
   if (avgCrowd === null) lead = `A ${numDays}-day plan built around your party.`;
-  else if (avgCrowd <= 4) lead = `Your dates fall in a quieter week — that changes the maths. Lightning Lane matters less, rope drop matters less, and you can afford to be lazy in the afternoons.`;
+  else if (avgCrowd <= 4) lead = `Your dates fall in a quieter ${numDays > 8 ? 'stretch' : 'week'} — that changes the maths. Lightning Lane matters less, rope drop matters less, and you can afford to be lazy in the afternoons.`;
   else if (avgCrowd >= 7) lead = resolveRhythm(a) === 'late'
-    ? `Your dates fall in a busier week, so strategy matters more than usual. With late starts, the plan leans on ${noLightning ? 'the quieter last hours of each day' : 'Lightning Lane and the quieter last hours of each day'}.`
-    : `Your dates fall in a busier week, so strategy matters more than usual. Every recommendation below assumes you're committed to early starts.`;
-  else lead = `Your week is a moderate-crowd window — the kind where good planning genuinely separates a great trip from a mediocre one.`;
+    ? `Your dates fall in a busier ${numDays > 8 ? 'stretch' : 'week'}, so strategy matters more than usual. With late starts, the plan leans on ${noLightning ? 'the quieter last hours of each day' : 'Lightning Lane and the quieter last hours of each day'}.`
+    : `Your dates fall in a busier ${numDays > 8 ? 'stretch' : 'week'}, so strategy matters more than usual. Every recommendation below assumes you're committed to early starts.`;
+  else lead = `Your dates fall in a moderate-crowd ${numDays > 8 ? 'stretch' : 'week'}, the kind where good planning genuinely separates a great trip from a mediocre one.`;
   let structure;
   const firstVisit = (pk) => (days || []).find((d, i) => i > 0 && d.park === pk && d.plan && !d.plan.isDeparture);
   const bigFirstsQuiet = avgCrowd !== null && ['Magic Kingdom', 'Hollywood Studios'].every(pk => { const d = firstVisit(pk); return !d || d.crowd == null || d.crowd <= avgCrowd; });
@@ -4746,67 +4836,6 @@ function generateSummary(a, days) {
   return [lead, [structure, brace].filter(Boolean).join(' '), reassurance].filter(Boolean);
 }
 
-function generateActions(a, days) {
-  const hasYoungKids = a.party.kids > 0 || a.party.under3 > 0;
-  const onProperty = a.property === 'on';
-  const numDays = typeof a.days === 'number' ? a.days : 4;
-  const actions = [];
-  actions.push({ category: 'Tickets', what: 'Buy park tickets via Undercover Tourist', when: 'Anytime — saves 3-5% versus Disney direct' });
-  if (a.hopper === 'yes') actions.push({ category: 'Tickets', what: 'Add Park Hopper to your tickets', when: 'Adds ~$80/person — hop between parks any time once you\u2019ve entered your first' });
-  else if (a.hopper === 'unsure') {
-    const recommendHopper = shouldRecommendHopper(a);
-    actions.push({
-      category: 'Tickets',
-      what: recommendHopper ? 'Recommend Park Hopper — worth ~$80/person' : 'Skip Park Hopper',
-      when: recommendHopper ? 'Worth it for evening flexibility' : 'Stick with single-park tickets',
-    });
-  }
-  if (a.dining === 'full' || a.dining === 'mix' || a.dining === 'unsure') {
-    actions.push({ category: 'Dining', what: 'Book sit-down restaurants 60 days out at 7am ET', when: 'The most popular tables go in the first minute' });
-    if (hasYoungKids) actions.push({ category: 'Dining', what: "Skip Chef Mickey's — overpriced, mediocre, kids see Mickey for 90 seconds", when: 'Better character meals exist' });
-    actions.push({ category: 'Dining', what: "Skip the full Disney Dining Plan unless you're doing 2+ character meals — it rarely saves money otherwise", when: 'Do the maths on your actual meals before committing' });
-  }
-  if (a.dining === 'qs') {
-    actions.push({ category: 'Dining', what: 'If your package includes the Quick Service Dining Plan, these counter-service spots are where to spend the credits', when: 'Mobile Order from the app works with the plan — order while you walk' });
-  }
-  if (a.lightning === 'always') {
-    actions.push({ category: 'Lightning Lane', what: 'Multi Pass selections every park day', when: onProperty ? '7 days before arrival, 7am ET' : '3 days before each park day' });
-  } else if (a.lightning === 'smart' || a.lightning === 'unsure') {
-    const llDays = days ? days.filter(d => shouldBuyLL(d, a)) : [];
-    const parkDays = days ? days.filter(d => ['Magic Kingdom','EPCOT','Hollywood Studios','Animal Kingdom'].includes(d.park)) : [];
-    if (llDays.length > 0) {
-      const dayLabels = llDays.map(d => llDayRef(d, days));
-      actions.push({ category: 'Lightning Lane', what: `Multi Pass on these days: ${dayLabels.join(', ')}`, when: onProperty ? '7 days before arrival, 7am ET' : '3 days before each, 7am ET' });
-      if (llDays.length < parkDays.length) {
-        actions.push({ category: 'Lightning Lane', what: 'Skip Multi Pass on the other park days — standby is fine there', when: 'Save the money for Single Pass on a headliner or for dining' });
-      }
-      actions.push({ category: 'Lightning Lane', what: 'Buy Single Pass à la carte for the top headliners (Tron, Rise of the Resistance, Flight of Passage, Seven Dwarfs) on the days you visit those parks', when: 'Morning of — 7am for resort guests, park open for off-property' });
-    } else {
-      actions.push({ category: 'Lightning Lane', what: parkDays.length > 0 ? "You're in a quiet enough window that standby works — skip Multi Pass and save the money" : 'Add your dates to get a per-day Multi Pass recommendation', when: parkDays.length > 0 ? 'Rope drop discipline does the job at these crowd levels' : 'Crowd levels drive this call' });
-    }
-  }
-  const waterParkDays = days ? days.filter(d => d.park === 'Water park').length : 0;
-  if (waterParkDays > 0) {
-    if (a.waterParkOpen === 'unsure') {
-      actions.push({
-        category: 'Water Park',
-        what: "Check Disney's calendar — confirm whether Typhoon Lagoon or Blizzard Beach is open during your dates",
-        when: 'Usually only one is open at a time — refurbishment schedules rotate',
-      });
-    }
-    actions.push({
-      category: 'Water Park',
-      what: waterParkDays > 1
-        ? 'Add Water Park & Sports option to your ticket — cheaper than separate tickets for two water park days'
-        : 'Buy a single water park ticket separately (~$70/person) — or bundle if buying a multi-day Disney pass',
-      when: 'Buy with main park tickets via Undercover Tourist for the discount',
-    });
-  }
-  if (onProperty) actions.push({ category: 'Resort', what: 'Confirm Early Theme Park Entry is enabled', when: 'Should be automatic — worth a 30-second check' });
-  actions.push({ category: 'App', what: 'Set up My Disney Experience and link tickets', when: "As soon as everything's booked" });
-  return actions;
-}
-
 function generateDayPriority(d, dayIndex, totalDays, a) {
   const park = d.park;
   const plan = d.plan || dayPlan(park, dayIndex, totalDays, a, d.date, d.llmp, 1);
@@ -4826,7 +4855,7 @@ function generateDayPriority(d, dayIndex, totalDays, a) {
   if (plan.isArrival) return "Ease in. Don't try to win the trip on day one — get your bearings and save the energy.";
   if (plan.isDeparture) return "Loose ends. Hit the one or two things you missed, then go out on a high.";
 
-  if (plan.closesEarly) return `Short day: ${park} closes at ${plan.closesEarly.time} today, so put the rides you care about first and save the evening for the resort.`;
+  if (plan.closesEarly) return `Short day: ${park} closes at ${plan.closesEarly.time} today, so put the rides you care about first and save the evening for ${plan.onProperty ? 'the resort' : 'your hotel or Disney Springs'}.`;
 
   // Late-start days: never tell someone who's chosen a lie-in to rope drop
   if (plan.start === 'late') {
@@ -4874,13 +4903,16 @@ function generateDayTip(d, dayIndex, a) {
   const park = d.park;
   if (park === 'Travel day') return "Set up My Disney Experience tonight and link your tickets — don't do it in the queue tomorrow.";
   if (park === 'Free day') return "Universal and Epic Universe need their own tickets. Your Disney Magic Ticket doesn't cover them.";
-  if (park === 'Rest day') return "Disney Springs is free to enter and a good low-effort outing if the resort feels too quiet.";
+  if (park === 'Rest day') return `Disney Springs is free to enter and a good low-effort outing if the ${a.property === 'on' ? 'resort' : 'hotel'} feels too quiet.`;
 
   const plan = d.plan || dayPlan(park, dayIndex, 1, a, d.date, d.llmp, 1);
   const lateStart = resolveRhythm(a) === 'late';
   const gentle = a.intensity === 'family' || a.intensity === 'calm';
   const ll = d.llmp === true;
   const lastHour = plan.until === '8pm' ? 'the hour before you leave' : 'the last hour before close';
+  // Is the family still in this park at the end of the day? If they leave after lunch, or head
+  // somewhere else for the evening, no tip may tell them to come back for the last hour.
+  const atClose = plan.evening === park && plan.until !== '6pm';
   if (park === 'Water park') return lateStart
     ? "Roll in mid-morning and stay through the afternoon — the opening rush thins out and you'll walk onto the slides everyone queued for at open."
     : "Get there at opening — slides back up faster than rides, so the early advantage is bigger than you'd think.";
@@ -4891,17 +4923,20 @@ function generateDayTip(d, dayIndex, a) {
   if (plan.start === 'late' || pace === 'revisit' || pace === 'revisit-busy') {
     const lateTips = {
       'Magic Kingdom': ll
-        ? "Book Peter Pan's Flight on Multi Pass. Seven Dwarfs isn't on Multi Pass, so buy its Single Pass or ride it in the last hour before close, when standby thins right out."
-        : `Seven Dwarfs and Peter Pan's Flight have their shortest standby queues in ${lastHour}, so save them for then.`,
+        ? `Book Peter Pan's Flight on Multi Pass. Seven Dwarfs isn't on Multi Pass, so buy its Single Pass${atClose ? ' or ride it in the last hour before close, when standby thins right out' : " if it's still on your list"}.`
+        : atClose ? `Seven Dwarfs and Peter Pan's Flight have their shortest standby queues in ${lastHour}, so save them for then.`
+          : "Seven Dwarfs and Peter Pan's Flight build long queues by mid-morning. If either is still on your list, do it as soon as you arrive.",
       'EPCOT': ll
-        ? "Book Multi Pass for the front-of-park headliners before you arrive, then walk World Showcase counter-clockwise as it cools off in the evening."
-        : `Walk World Showcase counter-clockwise from Mexico, and ride the front-of-park headliners in ${lastHour}, when standby queues fall.`,
+        ? `Book Multi Pass for the front-of-park headliners before you arrive, then walk World Showcase counter-clockwise${atClose ? ' as it cools off in the evening' : ' from Mexico'}.`
+        : atClose ? `Walk World Showcase counter-clockwise from Mexico, and ride the front-of-park headliners in ${lastHour}, when standby queues fall.`
+          : "Walk World Showcase counter-clockwise from Mexico, and ride anything still on your list as soon as you arrive, before the queues build.",
       'Hollywood Studios': ll
         ? `Slinky Dog Dash is the toughest Multi Pass here — grab it the second your booking window opens${plan.start === 'late' ? ", since you're skipping the rope-drop shot at it" : ''}.`
-        : `Slinky Dog Dash and Rise of the Resistance have their shortest standby queues in ${lastHour}.`,
+        : atClose ? `Slinky Dog Dash and Rise of the Resistance have their shortest standby queues in ${lastHour}.`
+          : "Slinky Dog Dash and Rise of the Resistance build long queues. If either is still on your list, head there as soon as you arrive.",
       'Animal Kingdom': gentle
-        ? (ll ? "Book Na'vi River Journey on Multi Pass. If the park is open after dark, stay for Pandora, when the plants glow." : "Na'vi River Journey's queue is shortest late in the day. If the park is open after dark, stay for Pandora, when the plants glow.")
-        : (ll ? "Flight of Passage rarely has a short standby line, and it isn't on Multi Pass. Buy its Single Pass if it's a must-do, then see Pandora again after dark if the park is open late." : "Flight of Passage rarely has a short standby line. Try it in the last hour, and see Pandora after dark if the park is open late."),
+        ? (ll ? `Book Na'vi River Journey on Multi Pass.${atClose ? ' If the park is open after dark, stay for Pandora, when the plants glow.' : ''}` : atClose ? "Na'vi River Journey's queue is shortest late in the day. If the park is open after dark, stay for Pandora, when the plants glow." : "Na'vi River Journey builds a long queue for a short boat ride. If it's still on your list, go there first.")
+        : (ll ? `Flight of Passage rarely has a short standby line, and it isn't on Multi Pass. Buy its Single Pass if it's a must-do${atClose ? ', then see Pandora again after dark if the park is open late' : ''}.` : atClose ? "Flight of Passage rarely has a short standby line. Try it in the last hour, and see Pandora after dark if the park is open late." : "Flight of Passage rarely has a short standby line. If it's still on your list, go there as soon as you arrive."),
     };
     return lateTips[park] || "Standby queues fall in the last two hours, so save your must-dos for then.";
   }
@@ -4913,18 +4948,20 @@ function generateDayTip(d, dayIndex, a) {
       ? `Peter Pan's Flight builds the longest queue for the least ride, which is why it's in your ${rope.earlyEntry && rope.early.includes("Peter Pan's Flight") ? 'Early Entry half hour' : 'first hour'}. Never ride it standby midday.`
       : ll
         ? "Peter Pan's Flight builds the longest queue for the least ride. Book it on Multi Pass, and never ride it standby midday."
-        : "Peter Pan's Flight builds the longest queue for the least ride. Ride it in the last hour, never standby midday.",
+        : atClose ? "Peter Pan's Flight builds the longest queue for the least ride. Ride it in the last hour, never standby midday."
+          : "Peter Pan's Flight builds the longest queue for the least ride. Ride it straight after your first rides, never standby midday.",
     'EPCOT': "Walk World Showcase counter-clockwise from Mexico — you'll stay ahead of the crowd flowing the obvious way.",
     'Hollywood Studios': ll
       ? "Slinky Dog Dash is the hardest Multi Pass to get here — book it the moment your window opens, before anything else."
-      : "Slinky Dog Dash builds one of the longest queues here. Ride it first thing or in the last hour.",
+      : ropeRides.includes('Slinky Dog Dash') ? "Slinky Dog Dash builds one of the longest queues here, which is why it's in your first hour."
+        : atClose ? "Slinky Dog Dash builds one of the longest queues here. Ride it first thing or in the last hour." : "Slinky Dog Dash builds one of the longest queues here. Ride it first thing.",
     'Animal Kingdom': gentle
-      ? (ll ? "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing or on Multi Pass." : "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing or late in the day.")
+      ? (ll ? "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing or on Multi Pass." : atClose ? "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing or late in the day." : "Na'vi River Journey builds a long queue for a short boat ride. Do it first thing.")
       : ropeRides[0] === 'Flight of Passage'
         ? (ll ? "Flight of Passage builds one of the longest waits in all of Disney World, which is why it's first today. If you miss the early window, buy its Single Pass." : "Flight of Passage builds one of the longest waits in all of Disney World, which is why it's first today. Go straight there, before anything else.")
         : ropeRides[0] === 'Kilimanjaro Safaris'
-          ? (ll ? "Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up, then buy the Flight of Passage Single Pass if it's a must-do." : "Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up, then check the Flight of Passage wait: if it's long, come back in the last hour.")
-          : (ll ? "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, buy its Single Pass." : "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, try it in the last hour."),
+          ? (ll ? "Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up, then buy the Flight of Passage Single Pass if it's a must-do." : `Resort guests head straight for Flight of Passage in Early Entry, so its line is long by the time you're in. Safari first while the animals are up, then check the Flight of Passage wait${atClose ? ": if it's long, come back in the last hour" : ' and ride it before your break: it rarely gets shorter'}.`)
+          : (ll ? "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, buy its Single Pass." : atClose ? "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, try it in the last hour." : "Flight of Passage builds one of the longest waits in all of Disney World. If it isn't one of your first rides, ride it as early as you can."),
   };
   return tips[park] || "Standby queues fall in the last two hours, so save your must-dos for then.";
 }
@@ -4951,15 +4988,15 @@ function generateTips(a) {
     if (!early) tips.push({ title: 'Stay for the night show, then ride', body: "Fireworks and evening spectaculars pull huge crowds off the rides — the 20-30 minutes during and right after are some of the shortest standby waits all day. Don't leave when the show ends; that's your window, and it's the natural payoff of staying till close." });
   } else {
     if (offSite) {
-      tips.push({ title: 'Off-site? Rope drop Frontierland, not Fantasyland', body: "Early Entry resort guests flood Fantasyland and Tomorrowland first. If you don't have Early Entry, head the opposite way to Frontierland or Adventureland at opening — Big Thunder and Tiana's Bayou Adventure will be near walk-ons while everyone else queues for Seven Dwarfs." });
+      tips.push({ title: 'Off-site? Rope drop Frontierland, not Fantasyland', body: "Early Entry resort guests flood Fantasyland and Tomorrowland first. If you don't have Early Entry, head the opposite way to Frontierland or Adventureland at opening — Big Thunder and Tiana's Bayou Adventure usually have much shorter queues then, while everyone else heads for Seven Dwarfs." });
     } else {
       tips.push({ title: 'Use your Early Theme Park Entry every morning', body: "Staying on-property gets you into the parks 30 minutes before day guests — that half hour clears more headliners than any Lightning Lane. Not every ride runs during Early Entry (at Magic Kingdom it's Fantasyland and Tomorrowland only), so your plan lists those first." });
     }
     const bundle = offSite
       ? "do Tiana's Bayou Adventure then Big Thunder (both Frontierland)"
       : `do Seven Dwarfs then Winnie the Pooh (both Fantasyland), or ${a.intensity === 'family' || a.intensity === 'calm' ? 'Buzz Lightyear then the People Mover' : 'Space Mountain then Buzz'} (both Tomorrowland)`;
-    tips.push({ title: 'Bundle your rope drop rides by location', body: `The first 60-90 minutes are worth more than any other part of the day — headliner waits run 50-70% shorter than midday. Don't crisscross the park: ${bundle}. You can clear 4-6 major rides before most people finish their first.` });
-    tips.push({ title: 'Use the Tangled bathrooms shortcut', body: "There's a hidden walkway by the Tangled-themed restrooms between Fantasyland and Liberty Square that locals use to cut across the park fast at rope drop. It's the quickest pivot if your first-choice ride is down when you arrive — and something always is." });
+    tips.push({ title: 'Bundle your rope drop rides by location', body: `The first 60 to 90 minutes are worth more than any other part of the day: headliner queues are usually far shorter than at midday. Don't crisscross the park: ${bundle}.` });
+    tips.push({ title: 'Use the Tangled bathrooms shortcut', body: "There's a hidden walkway by the Tangled-themed restrooms between Fantasyland and Liberty Square that locals use to cut across the park fast at rope drop. It's the quickest pivot if your first-choice ride is down when you arrive." });
     tips.push({ title: `Arrive 45-60 minutes before ${offSite ? 'posted opening' : 'Early Entry'}`, body: "If you show up at the official opening time, you're already late — the rope-drop advantage is gone. Magic Kingdom is worst for this because you park at the TTC and still have a monorail or ferry to go. Build in the extra hop." });
     if (rhythm !== 'split') tips.push({ title: "Never book a sit-down lunch between 12 and 2", body: `A midday table eats the exact 90 minutes when ${noLL ? 'rope-drop momentum matters most' : 'rope-drop momentum and Lightning Lane matter most'}. Book meals for 11am or after 4pm — prime ride hours stay free and the restaurants are quieter anyway.` });
   }
