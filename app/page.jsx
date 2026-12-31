@@ -100,7 +100,7 @@ function decodePlan(token) {
 
 const STEP_NAMES = {
   1: 'dates', 2: 'party', 3: 'days', 4: 'intensity', 5: 'rhythm',
-  6: 'property', 7: 'lightning', 8: 'dining', 9: 'extras', 10: 'rest_days', 11: 'water_park',
+  6: 'property', 7: 'lightning', 8: 'extras', 9: 'rest_days', 10: 'water_park',
 };
 function track(event, properties = {}) {
   if (typeof window === 'undefined') return; // browser only
@@ -297,7 +297,7 @@ export default function DisneyPlanner() {
     freeDays: null, // 'spread' | 'after': where days without park tickets go (only asked when there are some)
   });
 
-  const totalSteps = 11;
+  const totalSteps = 10;
 
   // ---- Analytics: landing view + completion ----
   const planFiredRef = useRef(false);
@@ -319,7 +319,7 @@ export default function DisneyPlanner() {
     setPinnedDays(decoded.pinnedDays);
     setPlanBase(decoded.base);
     planFiredRef.current = true; // a reopened link isn't a fresh build — don't double-count it
-    setStep(12);
+    setStep(totalSteps + 1);
     let own = false;
     try { own = sessionStorage.getItem('wished_plan') === token; } catch {}
     if (!own) track('plan_opened_from_link'); // a refresh of your own plan isn't a shared link
@@ -327,7 +327,7 @@ export default function DisneyPlanner() {
   // Keep the address bar on the plan as it stands, switches included, so a refresh or a copied
   // address always reopens exactly what's on screen.
   useEffect(() => {
-    if (step !== 12 || revealing || typeof window === 'undefined') return;
+    if (step !== totalSteps + 1 || revealing || typeof window === 'undefined') return;
     try {
       const token = encodePlan(answers, pinnedDays, generateStubDays(answers, pinnedDays, planBase)._base);
       try { sessionStorage.setItem('wished_plan', token); } catch {}
@@ -335,7 +335,7 @@ export default function DisneyPlanner() {
     } catch {}
   }, [step, revealing, answers, pinnedDays, planBase]);
   useEffect(() => {
-    if (step !== 12 || planFiredRef.current) return;
+    if (step !== totalSteps + 1 || planFiredRef.current) return;
     planFiredRef.current = true; // count each genuine build once (reset() re-arms it)
     const a = answers;
     let tripDays = null;
@@ -425,14 +425,13 @@ export default function DisneyPlanner() {
         (answers.property === 'off' && answers.offPropertyTransport !== null)
       );
       case 7: return answers.lightning !== null;
-      case 8: return answers.dining !== null;
-      case 9: return answers.hopper !== null && answers.evenings !== null;
-      case 10: {
+      case 8: return answers.hopper !== null && answers.evenings !== null;
+      case 9: {
         if (answers.restDays === null) return false;
         if (answers.restDays === 'none') return true;
         return answers.restDayType !== null;
       }
-      case 11: {
+      case 10: {
         const numDays = typeof answers.days === 'number' ? answers.days : 4;
         // Water park step only shown for 5+ day trips — auto-pass if shorter
         if (numDays < 5) return true;
@@ -510,10 +509,9 @@ export default function DisneyPlanner() {
           {step === 5 && <RhythmStep value={answers.rhythm} onChange={v => update('rhythm', v)} />}
           {step === 6 && <PropertyStep property={answers.property} resort={answers.resort} transport={answers.offPropertyTransport} onProperty={v => update('property', v)} onResort={v => update('resort', v)} onTransport={v => update('offPropertyTransport', v)} />}
           {step === 7 && <LightningStep value={answers.lightning} onChange={v => update('lightning', v)} />}
-          {step === 8 && <DiningStep value={answers.dining} onChange={v => update('dining', v)} />}
-          {step === 9 && <ExtrasStep hopper={answers.hopper} evenings={answers.evenings} onHopper={v => update('hopper', v)} onEvenings={v => update('evenings', v)} />}
-          {step === 10 && <RestDaysStep restDays={answers.restDays} restDayType={answers.restDayType} onRestDays={v => update('restDays', v)} onRestDayType={v => update('restDayType', v)} />}
-          {step === 11 && <WaterParkStep
+          {step === 8 && <ExtrasStep hopper={answers.hopper} evenings={answers.evenings} onHopper={v => update('hopper', v)} onEvenings={v => update('evenings', v)} />}
+          {step === 9 && <RestDaysStep restDays={answers.restDays} restDayType={answers.restDayType} onRestDays={v => update('restDays', v)} onRestDayType={v => update('restDayType', v)} />}
+          {step === 10 && <WaterParkStep
             numDays={typeof answers.days === 'number' ? answers.days : 4}
             interest={answers.waterParkInterest}
             count={answers.waterParkCount}
@@ -526,8 +524,8 @@ export default function DisneyPlanner() {
               if (answers.waterParkInterest === null) update('waterParkInterest', 'no');
             }}
           />}
-          {step === 12 && revealing && <RevealPause />}
-          {step === 12 && !revealing && <Output answers={answers} onReset={reset} pinnedDays={pinnedDays} onPins={changePins} onUndo={undoPins} canUndo={pinHistory.length > 0} base={planBase} editingDay={editingDay} setEditingDay={setEditingDay} />}
+          {step === totalSteps + 1 && revealing && <RevealPause />}
+          {step === totalSteps + 1 && !revealing && <Output answers={answers} onReset={reset} pinnedDays={pinnedDays} onPins={changePins} onUndo={undoPins} canUndo={pinHistory.length > 0} base={planBase} editingDay={editingDay} setEditingDay={setEditingDay} />}
         </div>
 
         {step > 0 && step <= totalSteps && (
@@ -1381,23 +1379,6 @@ function LightningStep({ value, onChange }) {
   );
 }
 
-function DiningStep({ value, onChange }) {
-  const opts = [
-    { v: 'full', label: 'Sit-down meals most days', sub: "You want the table-service experience." },
-    { v: 'mix', label: 'A few standouts, counter-service the rest', sub: 'Two or three really good sit-downs.' },
-    { v: 'qs', label: 'Counter-service throughout', sub: 'No reservations, no waiting around.' },
-    { v: 'unsure', label: 'Recommend', sub: "We'll suggest based on your party and pace." },
-  ];
-  return (
-    <div>
-      <StepHeader icon={Sparkles} eyebrow="Question 8" title="How do you want to eat?" sub="Table-service restaurants open for booking 60 days ahead at 6am Florida time, usually 11am in the UK. Some love that. Plenty don't." />
-      <div className="space-y-3">
-        {opts.map(o => <SelectCard key={o.v} selected={value === o.v} onClick={() => onChange(o.v)} title={o.label} sub={o.sub} />)}
-      </div>
-    </div>
-  );
-}
-
 function ExtrasStep({ hopper, evenings, onHopper, onEvenings }) {
   const hopperOpts = [
     { v: 'yes', label: 'Yes, we\u2019ll hop', sub: 'Park Hopper comes with Magic Tickets. Start at one park, then hop to another once you\u2019ve tapped in.' },
@@ -1411,7 +1392,7 @@ function ExtrasStep({ hopper, evenings, onHopper, onEvenings }) {
   ];
   return (
     <div>
-      <StepHeader icon={Compass} eyebrow="Question 9" title="A couple more" sub="Park hopper, and how late the party can stay out." />
+      <StepHeader icon={Compass} eyebrow="Question 8" title="A couple more" sub="Park hopper, and how late the party can stay out." />
       <div className="mb-10">
         <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>Park hopper?</div>
         <div className="space-y-3">
@@ -1443,7 +1424,7 @@ function RestDaysStep({ restDays, restDayType, onRestDays, onRestDayType }) {
   ];
   return (
     <div>
-      <StepHeader icon={Sparkles} eyebrow="Question 10" title="How do you like to recharge?" sub="On longer trips, planned breaks make the difference between a good trip and a holiday everyone needs to recover from." />
+      <StepHeader icon={Sparkles} eyebrow="Question 9" title="How do you like to recharge?" sub="On longer trips, planned breaks make the difference between a good trip and a holiday everyone needs to recover from." />
       <div className={restDays && restDays !== 'none' ? 'mb-10' : ''}>
         <div className="text-xs tracking-[0.3em] uppercase text-stone-500 mb-3" style={{ fontFamily: 'var(--font-wished)' }}>Do you want rest days built in?</div>
         <div className="space-y-3">
@@ -1467,7 +1448,7 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
   if (numDays < 5) {
     return (
       <div>
-        <StepHeader icon={Sparkles} eyebrow="Question 11" title="Water parks" sub="Your trip's too short to add a water park day — they need a full day, and you'll get more out of the main parks. Skipping this." />
+        <StepHeader icon={Sparkles} eyebrow="Question 10" title="Water parks" sub="Your trip's too short to add a water park day — they need a full day, and you'll get more out of the main parks. Skipping this." />
       </div>
     );
   }
@@ -1501,7 +1482,7 @@ function WaterParkStep({ numDays, interest, count, open, onInterest, onCount, on
     <div>
       <StepHeader
         icon={Sparkles}
-        eyebrow="Question 11"
+        eyebrow="Question 10"
         title="Water parks?"
         sub="Disney has two — Typhoon Lagoon and Blizzard Beach. Disney closes one at a time for refurbishment, usually in the cooler months. Typhoon Lagoon reopens on 27 January 2027, when Blizzard Beach closes for its turn."
       />
@@ -4498,8 +4479,20 @@ function watchOuts(a, days) {
   if (a.lightning === 'always') {
     out.push({ title: 'Lightning Lane', body: "You've opted for it every park day. It's the right call on your busiest days; on the quieter ones, standby lines may be short enough to skip." });
   }
-  if (a.dining === 'full') {
-    out.push({ title: 'Table-service timing', body: "Sit-down meals most days is lovely — just keep them off your busiest park days, so a long lunch doesn't eat into your ride time." });
+  {
+    const opens = a.dates && a.dates.start ? parseISODate(a.dates.start) : null;
+    if (opens) {
+      opens.setDate(opens.getDate() - 60);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const when = `${opens.toLocaleDateString('en-GB', { weekday: 'long' })} ${opens.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}${opens.getFullYear() !== today.getFullYear() ? ` ${opens.getFullYear()}` : ''}`;
+      const onSite = a.property === 'on';
+      if (opens <= today) out.push({ title: 'Booking sit-down meals', body: onSite
+        ? "Table-service bookings are already open for your dates, and as a Disney hotel guest you can book your whole stay now (up to 10 nights). Book the ones you care about soon: the popular tables go early."
+        : "Table-service bookings are already open for the start of your trip, and each later date opens 60 days ahead at 6am Florida time, usually 11am in the UK. Book the ones you care about soon: the popular tables go early." });
+      else out.push({ title: 'Booking sit-down meals', body: onSite
+        ? `Staying at a Disney hotel, you can book table-service restaurants for your whole stay (up to 10 nights) from ${when}, 60 days before you arrive. Bookings open at 6am Florida time, usually 11am in the UK. The popular ones go within minutes.`
+        : `Table-service restaurants open for booking 60 days ahead of each date, so your first days open on ${when}. Bookings open at 6am Florida time, usually 11am in the UK. Disney hotel guests can book their whole stay at once, so the popular ones go early.` });
+    }
   }
   if (a.arrival === 'evening' || a.arrival === 'midday') {
     out.push({ title: 'Arrival day', body: "Keep it light. The plan saves the full days for once you've landed and settled — don't force a big park day on top of travel." });
@@ -4526,7 +4519,6 @@ function tripShape(a, days) {
   if (freeCount) cards.push({ label: 'Free days', value: a.freeDays === 'spread' ? `${freeCount}, spread out` : `${freeCount}, at the end` });
   cards.push({ label: 'Pace', value: a.intensity === 'all' ? 'High energy' : a.intensity === 'calm' ? 'Relaxed' : 'Balanced' });
   cards.push({ label: 'Lightning Lane', value: a.lightning === 'always' ? 'Every park day' : a.lightning === 'none' ? 'Not buying' : 'Where it\'s worth it' });
-  cards.push({ label: 'Dining', value: a.dining === 'full' ? 'Sit-down most days' : a.dining === 'qs' ? 'Quick-service' : a.dining === 'mix' ? 'A few standouts' : "We'll advise" });
   cards.push({ label: 'Downtime', value: a.restDays === 'none' ? 'No rest days' : a.restDays === 'middle' ? 'A mid-trip rest' : a.restDays === 'spread' ? 'Built-in breaks' : "We'll place them" });
   cards.push({ label: 'Where you stay', value: a.property === 'on' ? (a.resort || 'On-property') : 'Off-property' });
   cards.push({ label: 'Ride focus', value: a.intensity === 'all' ? 'All the headliners' : a.intensity === 'family' ? 'Family rides' : a.intensity === 'calm' ? 'Calm rides & shows' : 'A mix' });
