@@ -2,7 +2,7 @@
 import WishLockup from './WishLockup';
 import { CLOSURES, CLOSURES_CHECKED, WATER_PARK_CLOSURES, WATER_PARK_HORIZON_DAYS } from './closures';
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown, Heart, ArrowLeftRight, Sunrise, Sun, Moon, Pause, Play } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Calendar, Users, Sparkles, Hotel, Zap, Clock, Gauge, Compass, RotateCcw, Copy, Printer, Check, ChevronDown, Heart, ArrowLeftRight, Sunrise, Sun, Moon, Pause, Play, X } from 'lucide-react';
 import posthog from 'posthog-js';
 
 // ---- Analytics (PostHog) ----
@@ -294,7 +294,8 @@ export default function DisneyPlanner() {
     waterParkInterest: null,
     waterParkCount: null,
     waterParkOpen: null,
-    freeDays: null, // 'spread' | 'after': where days without park tickets go (only asked when there are some)
+    freeDays: null, // older saved plans only: 'after' kept spare days together at the end
+    outside: [], // plans outside Disney: { id, days, when: 'auto'|'start'|'middle'|'end'|'date', date }
   });
 
   const totalSteps = 10;
@@ -373,7 +374,9 @@ export default function DisneyPlanner() {
     if (!start || !end) return;
     const span = tripSpan(answers);                       // inclusive calendar days
     if (answers.days === null) {
-      const parkDays = Math.max(2, Math.min(21, span - 1)); // last day left for travelling home
+      // Full days only: not the day you fly home, and not a late landing day (that gets an
+      // optional park evening on top).
+      const parkDays = Math.max(2, Math.min(21, fullTripDays(answers) || span - 1));
       setAnswers(prev => ({ ...prev, days: parkDays }));
     } else if (answers.days > span) {
       setAnswers(prev => ({ ...prev, days: span }));      // dates changed: never run past departure
@@ -409,7 +412,7 @@ export default function DisneyPlanner() {
     lightning: null, dining: null,
     hopper: null, evenings: null,
     arrival: null, restDays: null, restDayType: null,
-    waterParkInterest: null, waterParkCount: null, waterParkOpen: null, freeDays: null,
+    waterParkInterest: null, waterParkCount: null, waterParkOpen: null, freeDays: null, outside: [],
   }); };
 
   const canAdvance = () => {
@@ -417,7 +420,7 @@ export default function DisneyPlanner() {
       case 0: return true;
       case 1: return answers.dates.start && answers.dates.end && answers.arrival !== null;
       case 2: return (answers.party.adults + answers.party.teens + answers.party.kids + answers.party.under3) > 0;
-      case 3: return answers.days !== null && (answers.days >= tripSpan(answers) - 1 || !!answers.freeDays);
+      case 3: return answers.days !== null && outsideCheck(answers).ok;
       case 4: return answers.intensity !== null;
       case 5: return answers.rhythm !== null;
       case 6: return answers.property !== null && (
@@ -504,7 +507,7 @@ export default function DisneyPlanner() {
           {step === 0 && <Intro onStart={next} onStartWith={(pre) => { setAnswers(prev => ({ ...prev, party: { ...prev.party, ...pre.party }, intensity: pre.intensity })); next(); }} />}
           {step === 1 && <DatesStep dates={answers.dates} arrival={answers.arrival} onRange={setDateRange} onArrival={v => update('arrival', v)} />}
           {step === 2 && <PartyStep party={answers.party} onChange={(k,v) => updateNested('party', k, v)} />}
-          {step === 3 && <DaysStep value={answers.days} max={tripSpan(answers)} onChange={v => update('days', v)} freeDays={answers.freeDays} onFreeDays={v => update('freeDays', v)} />}
+          {step === 3 && <DaysStep answers={answers} value={answers.days} max={tripSpan(answers)} onChange={v => update('days', v)} onOutside={v => update('outside', v)} />}
           {step === 4 && <IntensityStep value={answers.intensity} onChange={v => update('intensity', v)} />}
           {step === 5 && <RhythmStep value={answers.rhythm} onChange={v => update('rhythm', v)} />}
           {step === 6 && <PropertyStep property={answers.property} resort={answers.resort} transport={answers.offPropertyTransport} onProperty={v => update('property', v)} onResort={v => update('resort', v)} onTransport={v => update('offPropertyTransport', v)} />}
@@ -1247,35 +1250,126 @@ function Counter({ label, sub, value, onChange }) {
   );
 }
 
-function DaysStep({ value, onChange, max = 21, freeDays = null, onFreeDays = () => {} }) {
+// Whether the outside plans fit: Disney days plus outside days within the full days, and every
+// set date inside the trip and clear of the others.
+function outsideCheck(a) {
+  const items = outsideItems(a);
+  if (!items.length) return { ok: true, over: 0, clashes: [], missing: [], full: fullTripDays(a), used: 0 };
+  const full = fullTripDays(a);
+  const used = (typeof a.days === 'number' ? a.days : 0) + outsideDayCount(a);
+  const missing = items.filter(o => o.when === 'date' && !o.date).map(o => o.id);
+  const layout = outsideLayout(a);
+  const clashes = layout ? layout.issues.filter(id => !missing.includes(id)) : [];
+  const over = Math.max(0, used - full);
+  return { ok: !over && !clashes.length && !missing.length, over, clashes, missing, full, used };
+}
+
+function DaysStep({ answers, value, onChange, onOutside, max = 21 }) {
   const days = typeof value === 'number' ? value : 5;
-  const otherDays = Math.max(0, max - 1 - days); // days before the flight without theme park tickets
+  const late = LATE_ARRIVALS.includes(answers.arrival);
+  const full = fullTripDays(answers);
+  const outside = Array.isArray(answers.outside) ? answers.outside : [];
+  const check = outsideCheck(answers);
+  const start = parseISODate(answers.dates && answers.dates.start);
+  const iso = (m) => { const d = new Date(start); d.setDate(d.getDate() + m); return dateKey(d); };
+  const firstDate = start ? iso(1) : '';
+  const lastDate = start ? iso(tripSpan(answers) - 2) : '';
+  const nice = (k) => parseISODate(k).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const setItem = (id, patch) => onOutside(outside.map(o => (o.id === id ? { ...o, ...patch } : o)));
+  const toggle = (id) => {
+    if (outside.some(o => o.id === id)) { onOutside(outside.filter(o => o.id !== id)); return; }
+    track('outside_plan_added', { plan: id });
+    onOutside([...outside, { id, days: OUTSIDE_BY_ID[id].start, when: 'auto', date: '' }]);
+  };
+  const selectCls = 'w-full bg-white border border-stone-300 rounded-lg px-3 min-h-[44px] text-[15px] text-stone-900 focus:outline-none focus:border-stone-900';
   return (
     <div>
-      <StepHeader icon={Clock} eyebrow="Question 3" title="How many days in the parks?" sub="Not your full trip — just the days you'll have park tickets for." />
+      <StepHeader icon={Clock} eyebrow="Question 3" title="How many Disney park days?" sub="Full days in the four Disney theme parks. Not your whole trip." />
       <div className="border border-stone-300 p-6 bg-stone-50/50">
-        <div className="text-xs tracking-[0.2em] uppercase text-stone-500 mb-4" style={{ fontFamily: 'var(--font-wished)' }}>Park days</div>
+        <div className="text-xs tracking-[0.2em] uppercase text-stone-500 mb-4" style={{ fontFamily: 'var(--font-wished)' }}>Disney park days</div>
         <div className="flex items-center gap-5">
-          <button onClick={() => onChange(Math.max(2, days - 1))} className="w-12 h-12 rounded-lg flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">−</button>
-          <div className="text-4xl text-stone-900 min-w-[3.5rem] text-center" style={{ fontFamily: 'var(--font-wished)' }}>{days}</div>
-          <button onClick={() => onChange(Math.min(max, days + 1))} className="w-12 h-12 rounded-lg flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">+</button>
+          <button onClick={() => onChange(Math.max(2, days - 1))} aria-label="One fewer park day" className="w-12 h-12 rounded-lg flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">−</button>
+          <div className="text-4xl text-stone-900 min-w-[3.5rem] text-center" style={{ fontFamily: 'var(--font-wished)' }} aria-live="polite">{days}</div>
+          <button onClick={() => onChange(Math.min(max, days + 1))} aria-label="One more park day" className="w-12 h-12 rounded-lg flex items-center justify-center border border-stone-400 text-stone-700 text-xl hover:bg-stone-900 hover:text-stone-50 transition-colors">+</button>
         </div>
         <p className="text-sm text-stone-500 mt-5 leading-relaxed max-w-md">
-          We've set this from your dates and left the last day free for travelling home. Add it back if you'll have park tickets then too.
+          {full ? `You have ${full} full days in Orlando, not counting ${late ? 'the day you land or ' : ''}the day you fly home.` : "We've left the last day free for travelling home."}
+          {late && answers.arrival !== 'night' ? ' Landing in the afternoon or evening gets an optional park visit on top.' : ''}
         </p>
       </div>
-      {otherDays > 0 && (
-        <div className="mt-8">
-          <div className="text-stone-900 text-lg mb-1" style={{ fontFamily: 'var(--font-wished)' }}>
-            That leaves {otherDays} {otherDays === 1 ? 'day' : 'days'} without theme park tickets. Where do you want {otherDays === 1 ? 'it' : 'them'}?
-          </div>
-          <p className="text-sm text-stone-500 mb-4">Any rest or water park days you choose later come out of these.</p>
-          <div className="space-y-3">
-            <SelectCard selected={freeDays === 'spread'} onClick={() => onFreeDays('spread')} title="Spread through the trip" sub="Breathers between park days: the pool, the shops, a day off." />
-            <SelectCard selected={freeDays === 'after'} onClick={() => onFreeDays('after')} title="Together at the end" sub="Disney first, then Universal, the coast or the pool." />
-          </div>
+
+      <div className="mt-8">
+        <div className="text-stone-900 text-lg mb-1" style={{ fontFamily: 'var(--font-wished)' }}>Anything else planned?</div>
+        <p className="text-sm text-stone-500 mb-4">Universal, the coast, a cruise? Add it and we'll plan your Disney days around it. Skip this if it's just Disney.</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Plans outside Disney">
+          {OUTSIDE_PLANS.map(o => {
+            const on = outside.some(x => x.id === o.id);
+            return (
+              <button key={o.id} type="button" onClick={() => toggle(o.id)} aria-pressed={on}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full text-[14px] font-semibold transition-colors"
+                style={{ background: on ? '#302845' : '#fffdf8', color: on ? '#fff8ee' : '#29233d', border: `1px solid ${on ? '#302845' : '#d9cfbf'}` }}>
+                {on && <Check size={14} aria-hidden="true" />}{o.name}
+              </button>
+            );
+          })}
         </div>
-      )}
+
+        {outside.length > 0 && (
+          <div className="mt-5 space-y-3">
+            {outside.map(o => {
+              const def = OUTSIDE_BY_ID[o.id];
+              if (!def) return null;
+              const clash = check.clashes.includes(o.id);
+              const missing = check.missing.includes(o.id);
+              return (
+                <div key={o.id} className="rounded-xl p-4" style={{ background: '#fffdf8', border: '1px solid #e1d8c8' }}>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="font-bold text-[15px]" style={{ color: '#29233d' }}>{def.name}</div>
+                    <button type="button" onClick={() => toggle(o.id)} aria-label={`Remove ${def.name}`} className="w-9 h-9 rounded-full inline-flex items-center justify-center text-stone-500 hover:text-stone-900"><X size={16} /></button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="text-[13px] font-semibold text-stone-600">How many days?
+                      <select className={`${selectCls} mt-1`} value={o.days} onChange={e => setItem(o.id, { days: Number(e.target.value) })}>
+                        {Array.from({ length: def.max }, (_, k) => k + 1).map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-[13px] font-semibold text-stone-600">When?
+                      <select className={`${selectCls} mt-1`} value={o.when} onChange={e => setItem(o.id, { when: e.target.value })}>
+                        <option value="auto">Wished picks</option>
+                        <option value="start">At the start</option>
+                        <option value="middle">In the middle</option>
+                        <option value="end">At the end</option>
+                        <option value="date">On a set date</option>
+                      </select>
+                    </label>
+                    {o.when === 'date' && (
+                      <label className="col-span-2 text-[13px] font-semibold text-stone-600">{o.days > 1 ? 'First day' : 'Date'}
+                        <input type="date" className={`${selectCls} mt-1`} value={o.date || ''} min={firstDate} max={lastDate}
+                          onChange={e => setItem(o.id, { date: e.target.value })} aria-describedby={`${o.id}-date-note`} />
+                      </label>
+                    )}
+                  </div>
+                  <p id={`${o.id}-date-note`} className="text-[13px] mt-2" style={{ color: clash || missing ? '#8a3b1c' : '#6b6474' }} aria-live="polite">
+                    {missing ? 'Pick a date.'
+                      : clash ? `That doesn't fit: pick a date between ${nice(firstDate)} and ${nice(lastDate)} that doesn't clash with your other plans.`
+                      : o.when === 'date' ? (o.days > 1 ? `${o.days} days in a row from this date.` : 'Kept on this date.')
+                      : o.when === 'auto' ? "We'll pick dates that suit your Disney days." : ''}
+                  </p>
+                </div>
+              );
+            })}
+            <div className="rounded-xl px-4 py-3 text-[14px] leading-relaxed" role="status"
+              style={check.over ? { background: '#fbf2dc', border: '1px solid #dac6a5', color: '#5d4c31' } : { background: '#f4eff7', border: '1px solid #ddd3e6', color: '#463a59' }}>
+              <strong>{days} Disney + {outsideDayCount(answers)} other {outsideDayCount(answers) === 1 ? 'day' : 'days'}</strong> of your {check.full} full days.{' '}
+              {check.over
+                ? <>That's {check.over} more than your trip has. Lower your Disney days or your other plans.{days - check.over >= 2 && (
+                    <button type="button" onClick={() => onChange(days - check.over)} className="block mt-2 font-bold underline underline-offset-2 min-h-[40px]" style={{ color: '#704b1c' }}>Make it {days - check.over} Disney days</button>
+                  )}</>
+                : check.full - check.used > 0 ? `${check.full - check.used} left for rest and water park days.` : 'No days left for rest or water park days.'}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1648,6 +1742,7 @@ function PrintDayByDay({ answers, days, pinnedDays }) {
               </div>
             </div>
             {r.headline && <div style={{ fontSize: '12.5px', fontStyle: 'italic', lineHeight: 1.35, color: '#51475e', margin: '4px 0 7px' }}>{r.headline}</div>}
+            {r.note && <div style={{ ...PRINT_SANS, fontSize: '11px', lineHeight: 1.4, color: '#51475e', margin: '0 0 6px' }}>{r.note}</div>}
             {d.plan && d.plan.closures && d.plan.closures.length > 0 && <div style={{ ...PRINT_SANS, fontSize: '10.5px', color: '#5d4c31', margin: '0 0 6px' }}><strong>Closed today:</strong> {d.plan.closures.map(c => closureLine(c)).join('. ')}.</div>}
             {d.plan && d.plan.lastChance && d.plan.lastChance.length > 0 && <div style={{ ...PRINT_SANS, fontSize: '10.5px', color: '#5d4c31', margin: '0 0 6px' }}><strong>Last chance:</strong> {d.plan.lastChance.map(c => lastChanceLine(c)).join(' ')}</div>}
             {d.plan && d.plan.reopened && d.plan.reopened.length > 0 && <div style={{ ...PRINT_SANS, fontSize: '10.5px', color: '#5d4c31', margin: '0 0 6px' }}><strong>Open again:</strong> {d.plan.reopened.map(c => reopenedLine(c)).join(' ')}</div>}
@@ -1811,7 +1906,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
   const dayRef = (j, list = days) => `Day ${j + 1}${shortDate(list[j]) ? ` (${shortDate(list[j])})` : ''}`;
   const countWord = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n);
   const effect = (before, after) => {
-    const tally = (list) => list.reduce((m, d) => { if (d.park !== 'Free day' && d.park !== 'Travel day') m[d.park] = (m[d.park] || 0) + 1; return m; }, {});
+    const tally = (list) => list.reduce((m, d) => { if (d.park !== 'Free day' && d.park !== 'Travel day' && d.park !== 'Outside') m[d.park] = (m[d.park] || 0) + 1; return m; }, {});
     const b = tally(before), x = tally(after);
     return [...new Set([...Object.keys(b), ...Object.keys(x)])].filter(k => (b[k] || 0) !== (x[k] || 0))
       .map(k => `${countWord(x[k] || 0)} ${k === 'Rest day' ? 'rest' : k === 'Water park' ? 'water park' : dayLabel(k, answers)} ${(x[k] || 0) === 1 ? 'day' : 'days'}`);
@@ -1939,7 +2034,8 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
           [optionalArrival ? 1 : 0, answers.arrival === 'evening' ? 'optional arrival evening' : 'optional arrival afternoon', ''],
           [count('Water park'), 'water park day', 'water park days'],
           [count('Rest day'), 'rest day', 'rest days'],
-          [count('Free day'), 'free day', 'free days'],
+          [count('Outside'), 'day outside Disney', 'days outside Disney'],
+          [count('Free day'), 'day of your own', 'days of your own'],
         ].filter(([n]) => n > 0);
         const span = tripSpan(answers);
         const adjust = parkDayNote(answers, days);
@@ -1971,15 +2067,9 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                 </button>
               ))}
             </div>
-            {!adjust && optionalArrival && (
-              <div className="mb-4 rounded-xl px-4 py-2.5 text-[14px] leading-relaxed" style={{ background: '#f4eff7', border: '1px solid #ddd3e6', color: '#463a59' }}>
-                <strong>Your {days.filter(d => isParkName(d.park)).length} park days</strong> are {days.filter(d => isParkName(d.park)).length - 1} full days plus the optional arrival {answers.arrival === 'evening' ? 'evening' : 'afternoon'}.{' '}
-                {days.some(d => d.park === 'Rest day' || d.park === 'Water park') ? 'Want another full park day instead? Open a rest or water park day and tap Switch this day.' : 'Want another full park day? Add a day to your trip.'}
-              </div>
-            )}
             {adjust && (
               <div className="mb-4 rounded-xl px-4 py-2.5 text-[14px] leading-relaxed" style={{ background: '#fbf2dc', border: '1px solid #dac6a5', color: '#5d4c31' }}>
-                <strong>One adjustment:</strong> {sh.parks != null && sh.P ? `${sh.parks} of your ${sh.P} park days fit${optionalArrival ? ', counting the optional arrival evening' : ''}.` : 'Not every park day fits.'}{' '}
+                <strong>One adjustment:</strong> {sh.parks != null && sh.P ? `${sh.parks} of your ${sh.P} park days fit.` : 'Not every park day fits.'}{' '}
                 <button onClick={() => setShowWhy(v => !v)} aria-expanded={showWhy} className="font-bold underline underline-offset-2 min-h-[32px]" style={{ color: '#704b1c' }}>{showWhy ? 'Hide' : 'Why?'}</button>
                 {showWhy && <span className="block mt-1">{adjust} To swap a rest or water park day for a park, open that day and tap Switch this day.</span>}
               </div>
@@ -2090,7 +2180,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                 {/* Expanded detail — one day open at a time */}
                 {isOpen && (
                   <div className="px-4 md:px-5 pb-6">
-                    {d.park !== 'Free day' && (
+                    {d.park !== 'Free day' && d.park !== 'Outside' && (
                       <div className="no-print -mt-1 mb-5">
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                           <button
@@ -2187,6 +2277,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                     <p className="text-stone-800 leading-relaxed mb-7 italic text-lg" style={{ fontFamily: 'var(--font-wished)' }}>{typeof d.rationale === 'object' ? d.rationale.headline : d.rationale}</p>
                     {typeof d.rationale === 'object' && (
                       <div className="space-y-6">
+                        {d.rationale.note && <p className="text-stone-700 leading-relaxed">{d.rationale.note}</p>}
                         {d.rationale.morning && (
                           <div>
                             <div className="text-xs tracking-[0.25em] uppercase text-stone-400 mb-2" style={{ fontFamily: 'var(--font-wished)' }}>Morning</div>
@@ -2214,10 +2305,10 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                     )}
 
                     {/* Daily tip */}
-                    <div className="mt-7 p-4 bg-stone-100/70" style={{ borderLeft: '2px solid #90652d' }}>
+                    {dailyTip && <div className="mt-7 p-4 bg-stone-100/70" style={{ borderLeft: '2px solid #90652d' }}>
                       <div className="text-xs tracking-[0.2em] uppercase mb-1.5" style={{ fontFamily: 'var(--font-wished)', color: '#90652d' }}>Insider tip{isParkName(d.park) ? ` · ${d.park}` : ''}</div>
                       <div className="text-stone-700 leading-relaxed text-sm" style={{ fontFamily: 'var(--font-wished)', fontStyle: 'italic' }}>{dailyTip}</div>
-                    </div>
+                    </div>}
 
                     {d.park !== 'Free day' && (
                       <button onClick={() => { setOpenDay(null); setEditingDay(null); setPending(null); }} className="mt-6 no-print text-[14px] font-bold min-h-[40px] underline underline-offset-2 text-stone-500 hover:text-stone-900">
@@ -2541,6 +2632,107 @@ function keepMKOffArrivalDay(sequence, a, pinnedDays = {}) {
   }
 }
 
+// Plans outside Disney a family can add in Question 3. Each is a whole day, or a run of days,
+// that the Disney plan works around. Wished doesn't plan inside them.
+const OUTSIDE_PLANS = [
+  { id: 'universal', name: 'Universal Orlando', short: 'Universal', max: 5, start: 2, note: "Universal tickets aren't part of your Disney Magic Ticket." },
+  { id: 'cove', name: 'Discovery Cove', short: 'Discovery Cove', max: 2, start: 1, note: 'Discovery Cove is booked for a set date, separately from Disney.' },
+  { id: 'seaworld', name: 'SeaWorld', short: 'SeaWorld', max: 3, start: 1, note: "SeaWorld tickets aren't part of your Disney Magic Ticket." },
+  { id: 'coast', name: 'The coast', short: 'The coast', max: 7, start: 1, note: 'Allow for the drive there and back.' },
+  { id: 'shopping', name: 'Shopping and exploring', short: 'Shopping', max: 3, start: 1, note: null },
+  { id: 'cruise', name: 'A cruise', short: 'Cruise', max: 14, start: 4, note: null },
+  { id: 'other', name: 'Other plans', short: 'Other plans', max: 14, start: 1, note: null },
+];
+const OUTSIDE_BY_ID = Object.fromEntries(OUTSIDE_PLANS.map(o => [o.id, o]));
+const LATE_ARRIVALS = ['midday', 'evening', 'night'];
+
+// Full days in Orlando: never the day you fly home, and not the day you land unless it's a
+// morning landing. Park days are counted out of these; an arrival evening is a bonus on top.
+function fullTripDays(a) {
+  if (!(a && a.dates && a.dates.start && a.dates.end)) return 0;
+  return Math.max(0, tripSpan(a) - 1 - (LATE_ARRIVALS.includes(a.arrival) ? 1 : 0));
+}
+function outsideItems(a) {
+  return (a && Array.isArray(a.outside) ? a.outside : []).filter(o => o && OUTSIDE_BY_ID[o.id] && o.days > 0);
+}
+function outsideDayCount(a) { return outsideItems(a).reduce((n, o) => n + o.days, 0); }
+
+// Where each outside plan sits, as positions in the plan (0 is the day you land; the flight home
+// isn't in the plan). Never on the day you land. Set dates go first, then the start, the end and
+// the middle; "let Wished decide" goes last and takes the busiest Disney dates it can, away from
+// the first two full days, so the Disney days get the quieter dates.
+function outsideLayout(a) {
+  const items = outsideItems(a);
+  if (!items.length || !(a.dates && a.dates.start && a.dates.end)) return null;
+  const avail = tripSpan(a) - 1;
+  const first = 1;
+  const last = avail - 1;
+  const fullStart = LATE_ARRIVALS.includes(a.arrival) ? 1 : 0;
+  const start = parseISODate(a.dates.start);
+  const dateAt = (m) => { const d = new Date(start); d.setDate(d.getDate() + m); return d; };
+  const busy = (m) => { const d = dateAt(m); return THEME_PARKS.reduce((t, pk) => t + (crowdInfo(d, pk).level || 0), 0) / THEME_PARKS.length; };
+  const blockBusy = (s0, n) => { let t = 0; for (let k = 0; k < n; k++) t += busy(s0 + k); return t / n; };
+  let tripAvg = 0;
+  for (let m = first; m <= last; m++) tripAvg += busy(m);
+  tripAvg = last >= first ? tripAvg / (last - first + 1) : 0;
+  const mid = (first + last) / 2;
+  const taken = new Map();
+  const issues = [];
+  const fits = (s0, n) => s0 >= first && s0 + n - 1 <= last && Array.from({ length: n }, (_, k) => !taken.has(s0 + k)).every(Boolean);
+  const rank = { date: 0, start: 1, end: 2, middle: 3, auto: 4 };
+  const ordered = items.map((o, idx) => ({ ...o, idx }))
+    .sort((x, y) => ((rank[x.when] ?? 4) - (rank[y.when] ?? 4)) || (x.idx - y.idx));
+  for (const o of ordered) {
+    const n = Math.max(1, Math.round(o.days));
+    const starts = [];
+    for (let s0 = first; s0 <= last - n + 1; s0++) if (fits(s0, n)) starts.push(s0);
+    let s0 = null;
+    let how = rank[o.when] !== undefined ? o.when : 'auto';
+    if (how === 'date') {
+      const want = o.date ? Math.round((parseISODate(o.date) - start) / 86400000) : null;
+      if (want !== null && fits(want, n)) s0 = want;
+      else { issues.push(o.id); how = 'auto'; }
+    }
+    if (s0 === null && starts.length) {
+      const nearMid = (x, y) => Math.abs(x + (n - 1) / 2 - mid) - Math.abs(y + (n - 1) / 2 - mid);
+      if (how === 'start') s0 = starts[0];
+      else if (how === 'end') s0 = starts[starts.length - 1];
+      else if (how === 'middle') s0 = [...starts].sort(nearMid)[0];
+      else {
+        const pool = starts.filter(x => x >= fullStart + 2);
+        s0 = [...(pool.length ? pool : starts)].sort((x, y) => (blockBusy(y, n) - blockBusy(x, n)) || nearMid(x, y))[0];
+      }
+    }
+    if (s0 === null) { issues.push(o.id); continue; }
+    const busier = how === 'auto' && blockBusy(s0, n) > tripAvg + 0.25;
+    for (let k = 0; k < n; k++) taken.set(s0 + k, { id: o.id, k: k + 1, n, how, busier, from: s0 });
+  }
+  return { avail, taken, issues };
+}
+
+// One plan day for an outside plan. No Disney forecast, Lightning Lane or park advice.
+function outsideEntry(info, date) {
+  const def = OUTSIDE_BY_ID[info.id];
+  const why = info.how === 'date' ? 'On the date you chose.'
+    : info.how === 'start' ? 'At the start of your trip, as you asked.'
+    : info.how === 'end' ? 'At the end of your trip, as you asked.'
+    : info.how === 'middle' ? 'In the middle of your trip, as you asked.'
+    : info.busier ? "Wished put this on one of the busier Disney dates in your trip, so your Disney days get the quieter ones."
+    : 'Wished placed this where it fits best around your Disney days.';
+  return {
+    park: 'Outside',
+    date,
+    crowd: null,
+    llmp: null,
+    flag: null,
+    outside: { ...info, name: def.name, short: def.short },
+    rationale: {
+      headline: info.k === 1 ? why : `Day ${info.k} of your ${info.n} ${def.short} days.`,
+      morning: null, afternoon: null, evening: null,
+    },
+  };
+}
+
 // How the trip splits up. P = the park days the family asked for. Rest days, water parks and a
 // late-arrival travel day come on top of P, up to the day before the flight (or the flight day
 // itself if they asked for a park day then). Whatever's left are free days. When P fills the
@@ -2549,11 +2741,28 @@ function planShape(a) {
   const span = tripSpan(a);
   const P = typeof a.days === 'number' ? a.days : 4;
   const hasDates = !!(a.dates && a.dates.start && a.dates.end);
+  const layout = hasDates ? outsideLayout(a) : null;
+  if (layout && layout.taken.size) {
+    // Outside plans hold their days; Disney, rest and water park days share the rest.
+    const R = layout.avail - layout.taken.size;
+    // With an outside plan straight after a late landing, the day you land is just travel.
+    const arrivalTravel = (a.arrival === 'midday' || a.arrival === 'evening') && layout.taken.has(1)
+      ? OUTSIDE_BY_ID[layout.taken.get(1).id].name : null;
+    const aa = arrivalTravel ? { ...a, _arrivalTravel: arrivalTravel } : a;
+    let L = Math.max(1, Math.min(Math.max(2, P), R));
+    while (L < R && fullParkCount(aa, L) < P) L++;
+    return { P, L, free: R - L, avail: layout.avail, layout, arrivalTravel };
+  }
   const avail = P >= span ? span : span - 1;
   if (!hasDates || P >= span - 1) return { P, L: P, free: 0, avail };
   let L = Math.max(2, P);
-  while (L < avail && allocateParks({ ...a, days: L }).filter(isParkName).length < P) L++;
+  while (L < avail && fullParkCount(a, L) < P) L++;
   return { P, L, free: avail - L, avail };
+}
+// Park days that are full days: an optional arrival evening is a bonus, not one of them.
+function fullParkCount(a, L) {
+  const late = a.arrival === 'midday' || a.arrival === 'evening';
+  return allocateParks({ ...a, days: L }).filter((p, i) => isParkName(p) && !(i === 0 && late)).length;
 }
 
 // Where the free days sit among the plan days. 'after' keeps them together at the end; 'spread'
@@ -2563,7 +2772,7 @@ function freeDayOrder(a, shape) {
   const { L, free } = shape;
   const blocks = Array.from({ length: L }, (_, i) => i);
   if (!free) return blocks;
-  if (a.freeDays !== 'spread' || L < 3) return [...blocks, ...Array(free).fill(null)];
+  if (a.freeDays === 'after' || L < 3) return [...blocks, ...Array(free).fill(null)];
   const alloc = allocateParks({ ...a, days: L });
   const special = (i) => i >= 0 && i < L && (alloc[i] === 'Rest day' || alloc[i] === 'Water park');
   // gap k sits before block k (k = 2..L-1); gap L is after the last block day
@@ -2608,35 +2817,52 @@ function freeDayEntry(date) {
 // even after the planner's defaults change.
 function generateStubDays(a, pinnedDays = {}, base = null) {
   const shape = planShape(a);
-  const summary = (list) => ({ ...shape, parks: list.filter(d => isParkName(d.park)).length, travel: list.filter(d => d.park === 'Travel day').length, rest: list.filter(d => d.park === 'Rest day').length, water: list.filter(d => d.park === 'Water park').length });
-  if (!shape.free) {
+  const summary = (list, outside = 0) => ({ ...shape, layout: undefined, parks: list.filter(d => isParkName(d.park) && !(d.plan && d.plan.optional)).length, travel: list.filter(d => d.park === 'Travel day').length, rest: list.filter(d => d.park === 'Rest day').length, water: list.filter(d => d.park === 'Water park').length, outside });
+  if (!shape.free && !shape.layout) {
     const ok = Array.isArray(base) && base.length === shape.L && base.every(isPlanDayName);
     const days = generateBlock({ ...a, days: shape.L }, pinnedDays, ok ? base : null);
     days._shape = summary(days);
     return markClosureWindows(days);
   }
-  const order = freeDayOrder(a, shape);
+  const ba = shape.arrivalTravel ? { ...a, _arrivalTravel: shape.arrivalTravel } : a;
+  const order = freeDayOrder(ba, shape);
+  const taken = shape.layout ? shape.layout.taken : new Map();
+  const total = order.length + taken.size;
+  const open = [];
+  for (let m = 0; m < total; m++) if (!taken.has(m)) open.push(m);
   const start = parseISODate(a.dates.start);
   const dateAt = (m) => { const d = new Date(start); d.setDate(d.getDate() + m); return d; };
   const blockDates = [];
   const blockPins = {};
   const toMerged = [];
   let blockBase = [];
-  order.forEach((b, m) => {
+  order.forEach((b, j) => {
     if (b === null) return;
+    const m = open[j];
     toMerged[b] = m;
     blockDates[b] = dateKey(dateAt(m));
     if (pinnedDays && pinnedDays[m] !== undefined) blockPins[b] = pinnedDays[m];
     if (Array.isArray(base)) blockBase[b] = base[m];
   });
-  const baseOk = Array.isArray(base) && base.length === order.length
-    && order.every((b, m) => (b === null ? base[m] === 'Free day' : isPlanDayName(base[m])));
-  const block = generateBlock({ ...a, days: shape.L, _planDates: blockDates }, blockPins, baseOk ? blockBase : null);
-  const merged = order.map((b, m) => (b === null ? freeDayEntry(dateAt(m)) : block[b]));
+  const baseOk = Array.isArray(base) && base.length === total
+    && taken.size === base.filter(p => p === 'Outside').length
+    && [...taken.keys()].every(m => base[m] === 'Outside')
+    && order.every((b, j) => (b === null ? base[open[j]] === 'Free day' : isPlanDayName(base[open[j]])));
+  const block = generateBlock({ ...ba, days: shape.L, _planDates: blockDates }, blockPins, baseOk ? blockBase : null);
+  const merged = [];
+  const mergedBase = [];
+  let j = 0;
+  for (let m = 0; m < total; m++) {
+    if (taken.has(m)) { merged.push(outsideEntry(taken.get(m), dateAt(m))); mergedBase.push('Outside'); continue; }
+    const b = order[j++];
+    merged.push(b === null ? freeDayEntry(dateAt(m)) : block[b]);
+    mergedBase.push(b === null ? 'Free day' : block._base[b]);
+  }
   merged._waterParks = block._waterParks || null;
-  merged._shape = summary(block);
-  merged._base = order.map((b) => (b === null ? 'Free day' : block._base[b]));
+  merged._shape = summary(block, taken.size);
+  merged._base = mergedBase;
   merged._changes = block._changes.map(c => ({ ...c, day: toMerged[c.day] }));
+  merged._outsideIssues = shape.layout ? shape.layout.issues : [];
   return markClosureWindows(merged);
 }
 
@@ -2710,17 +2936,14 @@ function applySwitches(base, pins, a) {
 function parkDayNote(a, days) {
   const sh = days && days._shape;
   if (!sh || sh.parks >= sh.P) return null;
+  const full = fullTripDays(a) || sh.avail;
   const parts = [];
-  if (sh.travel) parts.push('a travel day when you land');
+  if (sh.outside) parts.push(sh.outside === 1 ? 'a day outside Disney' : `${sh.outside} days outside Disney`);
   if (sh.rest) parts.push(sh.rest === 1 ? 'a rest day' : `${sh.rest} rest days`);
   if (sh.water) parts.push(sh.water === 1 ? 'a water park day' : `${sh.water} water park days`);
-  if (!parts.length) return null;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-  if (sh.P >= sh.avail) {
-    const before = sh.P >= tripSpan(a) ? 'including your flight home' : 'before your flight';
-    return `There are ${sh.avail} days ${before}. With ${list}, that leaves room for ${sh.parks} park days.`;
-  }
-  return `You asked for ${sh.P} park days. With ${list} before your flight, there's room for ${sh.parks}.`;
+  if (!parts.length) return `Your trip has ${full} full days, so there's room for ${sh.parks} full park days.`;
+  return `Your trip has ${full} full days. With ${list}, there's room for ${sh.parks} Disney park days.`;
 }
 
 function generateBlock(a, pinnedDays = {}, baseOverride = null) {
@@ -3180,7 +3403,7 @@ function allocateParks(a) {
       return order[x] - order[y];
     });
   }
-  const day1NonPark = arrival === 'night';
+  const day1NonPark = arrival === 'night' || !!a._arrivalTravel;
   let restDayCount = 0;
   if (restPref === 'middle' && numDays >= 6) restDayCount = 1;
   else if (restPref === 'spread' && numDays >= 5) restDayCount = Math.floor((numDays - 4) / 4) + 1;
@@ -3899,11 +4122,12 @@ function generateRationale(plan, a, date) {
   const hasYoungKids = plan.party.kids > 0 || plan.party.under3 > 0;
   const onProperty = plan.onProperty;
   if (park === 'Travel day') {
+    const next = typeof a._arrivalTravel === 'string' ? a._arrivalTravel : null;
     return {
-      headline: "Arrival day. You're getting in late — no parks tonight.",
+      headline: next ? `Arrival day. No park tonight: settle in, ready for ${next} tomorrow.` : "Arrival day. You're getting in late, so no parks tonight.",
       morning: "Travel.",
       afternoon: onProperty ? "Land, get to the resort, check in. If you're early enough, drop bags and explore the resort grounds." : "Land, collect the car or your transfer, and check in at your hotel.",
-      evening: onProperty ? "Resort dinner — somewhere relaxed near where you're staying. Early to bed; the real trip starts tomorrow." : "Dinner near your hotel. Early night.",
+      evening: onProperty ? `Dinner somewhere relaxed at the resort. Early to bed: ${next ? `${next} is tomorrow` : 'the real trip starts tomorrow'}.` : "Dinner near your hotel. Early night.",
     };
   }
   const cool = weatherSeason(date) === 'cool';
@@ -4443,6 +4667,7 @@ function dayTone(park) {
     'Water park':        { edge: '#6aa6a0', ink: '#2f5c57', closed: '#f3f9f8', open: '#e9f4f3' },
     'Rest day':          { edge: '#c9a94e', ink: '#6b5420', closed: '#fbf8f0', open: '#f6f0e1' },
     'Free day':          { edge: '#b9ad94', ink: '#635d70', closed: '#faf8f3', open: '#f4f0e7' },
+    'Outside':           { edge: '#c08a6c', ink: '#7d4a32', closed: '#fcf6f2', open: '#f7ece5' },
   }[park];
   return t || { edge: '#bdb5a6', ink: '#51475e', closed: 'rgba(255,253,248,0.6)', open: 'rgba(245,240,230,0.8)' };
 }
@@ -4466,6 +4691,7 @@ function daySlots(day, a, idx, total) {
   const plan = day.plan || dayPlan(p, idx, total, a, day.date, day.llmp, 1);
   const onProperty = a.property === 'on';
   if (p === 'Travel day') return { am: { label: 'Travel', kind: 'travel' }, mid: { label: 'Arrive & check in', kind: 'travel' }, eve: { label: onProperty ? 'Resort dinner' : 'Settle in', kind: 'free' }, ll: false, note: null };
+  if (p === 'Outside') { const lab = (day.outside && day.outside.short) || 'Your plans'; return { am: { label: lab, kind: 'free' }, mid: { label: lab, kind: 'free' }, eve: { label: 'Easy evening', kind: 'free' }, ll: false, note: null }; }
   if (p === 'Free day') return { am: { label: 'Your day', kind: 'free' }, mid: { label: 'Pool or out', kind: 'free' }, eve: { label: 'Easy evening', kind: 'free' }, ll: false, note: null };
   if (p === 'Rest day') {
     const t = a.restDayType;
@@ -4521,6 +4747,7 @@ function dayFocus(d, i, total, a) {
   const p = d.park;
   if (p === 'Travel day') return 'Travel and check in';
   if (p === 'Free day') return 'No Disney park tickets today: yours to fill';
+  if (p === 'Outside') return `${d.outside && d.outside.n > 1 ? `Day ${d.outside.k} of ${d.outside.n} · ` : ''}${d.outside && d.outside.how === 'date' ? 'Your date' : 'Placed by Wished'}`;
   if (p === 'Rest day') return a.restDayType === 'evening' ? 'A park in the morning, then the pool' : a.restDayType === 'morning' ? 'Lie-in and the pool, a park in the evening' : `Pool, ${a && a.property === 'off' ? 'hotel' : 'resort'} or Disney Springs`;
   if (p === 'Water park') return 'Water park, then a free evening';
   const plan = d.plan || dayPlan(p, i, total, a, d.date, d.llmp, 1);
@@ -4561,6 +4788,7 @@ function llDayRef(d, days) {
 // A day's title on its card. A water park day names the park when Disney's schedule leaves
 // only one open that day.
 function dayTitle(d, a) {
+  if (d && d.park === 'Outside' && d.outside) return d.outside.name;
   if (d && d.park === 'Water park' && d.date) {
     const wp = waterParkStatus(d.date);
     if (wp.confirmed && wp.open.length === 1) return wp.open[0];
@@ -4568,7 +4796,7 @@ function dayTitle(d, a) {
   return dayLabel(d && d.park, a);
 }
 function dayLabel(park, a) {
-  if (park === 'Free day') return 'Free Day';
+  if (park === 'Free day') return 'Your own plans';
   if (park === 'Rest day') {
     const t = (a && a.restDayType) || 'full';
     if (t === 'morning') return 'Recovery Day';                // rest morning, optional evening park
@@ -4696,11 +4924,17 @@ function watchOuts(a, days) {
 
 // Trip Shape — the plan's profile at a glance, straight from the answers and the built plan.
 function tripShape(a, days) {
-  const parkDays = days.filter(d => isParkName(d.park)).length;
+  const parkDays = days.filter(d => isParkName(d.park) && !(d.plan && d.plan.optional)).length;
   const cards = [];
   cards.push({ label: 'Park days', value: String(parkDays) });
+  const outsideDays = days.filter(d => d.park === 'Outside' && d.outside);
+  if (outsideDays.length) {
+    const byName = {};
+    outsideDays.forEach(d => { byName[d.outside.short] = (byName[d.outside.short] || 0) + 1; });
+    cards.push({ label: 'Outside Disney', value: Object.entries(byName).map(([n, k]) => `${n} ${k}`).join(' · ') });
+  }
   const freeCount = days.filter(d => d.park === 'Free day').length;
-  if (freeCount) cards.push({ label: 'Free days', value: a.freeDays === 'spread' ? `${freeCount}, spread out` : `${freeCount}, at the end` });
+  if (freeCount) cards.push({ label: 'Free days', value: a.freeDays === 'after' ? `${freeCount}, at the end` : `${freeCount}, spread out` });
   cards.push({ label: 'Pace', value: a.intensity === 'all' ? 'High energy' : a.intensity === 'calm' ? 'Relaxed' : 'Balanced' });
   cards.push({ label: 'Lightning Lane', value: a.lightning === 'always' ? 'Every park day' : a.lightning === 'none' ? 'Not buying' : 'Where it\'s worth it' });
   const restCount = days.filter(d => d.park === 'Rest day').length;
@@ -4784,6 +5018,22 @@ function generateStrategy(a, days) {
         day: mkIdx,
       });
     }
+  }
+
+  // 2a. Plans outside Disney, and where they went
+  const outsideStarts = days.filter(d => d.park === 'Outside' && d.outside && d.outside.k === 1);
+  if (outsideStarts.length) {
+    const when = (d) => {
+      const endDay = days[days.indexOf(d) + d.outside.n - 1];
+      const range = d.outside.n > 1 && endDay ? `${wd(d)} to ${wd(endDay)}` : wd(d);
+      const why = d.outside.how === 'date' ? 'your date' : d.outside.how === 'auto' ? (d.outside.busier ? 'on busier Disney dates' : 'placed by Wished') : `${d.outside.how === 'middle' ? 'mid-trip' : `at the ${d.outside.how}`}, as you asked`;
+      return `${d.outside.name} on ${range} (${why})`;
+    };
+    out.push({
+      decision: 'Disney fits around your other plans.',
+      why: `${outsideStarts.map(when).join('. ')}. No Disney park ${outsideStarts.length > 1 || outsideStarts[0].outside.n > 1 ? 'on those days' : 'that day'}, and your Disney days are planned around ${outsideStarts.length > 1 || outsideStarts[0].outside.n > 1 ? 'them' : 'it'}.`,
+      day: days.indexOf(outsideStarts[0]),
+    });
   }
 
   // 2b. Rides closing part-way through the trip: the last chance to ride them
@@ -4959,6 +5209,7 @@ function generateDayPriority(d, dayIndex, totalDays, a) {
 
   if (park === 'Travel day') return "Settle in. The trip starts properly tomorrow — rest tonight.";
   if (park === 'Free day') return "No Disney park today. Use it however suits you, or not at all.";
+  if (park === 'Outside') return `No Disney park today. Your Disney days are planned around ${d.outside && d.outside.n > 1 ? `your ${d.outside.short} days` : 'this'}.`;
   if (park === 'Rest day') {
     if (a.restDayType === 'evening') return "Protect energy. A few hours in the park, then stop: the afternoon off is the point.";
     if (a.restDayType === 'morning') return "Protect energy. A lie-in and the pool first, and keep the evening park visit short.";
@@ -5017,6 +5268,7 @@ function generateDayTip(d, dayIndex, a) {
   const park = d.park;
   if (park === 'Travel day') return "Set up My Disney Experience tonight and link your tickets — don't do it in the queue tomorrow.";
   if (park === 'Free day') return "Universal and Epic Universe need their own tickets. Your Disney Magic Ticket doesn't cover them.";
+  if (park === 'Outside') return (d.outside && d.outside.k === 1 && OUTSIDE_BY_ID[d.outside.id] && OUTSIDE_BY_ID[d.outside.id].note) || null;
   if (park === 'Rest day') return `Disney Springs is free to enter and a good low-effort outing if the ${a.property === 'on' ? 'resort' : 'hotel'} feels too quiet.`;
 
   const plan = d.plan || dayPlan(park, dayIndex, 1, a, d.date, d.llmp, 1);
