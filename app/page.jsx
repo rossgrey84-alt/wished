@@ -1947,8 +1947,10 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
       {(() => {
         const style = holidayStyle(answers, days);
         const count = (name) => days.filter(d => d.park === name).length;
+        const optionalArrival = days[0] && days[0].plan && days[0].plan.optional && isParkName(days[0].park);
         const stats = [
-          [days.filter(d => isParkName(d.park)).length, 'park day', 'park days'],
+          [days.filter(d => isParkName(d.park) && !(d.plan && d.plan.optional)).length, optionalArrival ? 'full park day' : 'park day', optionalArrival ? 'full park days' : 'park days'],
+          [optionalArrival ? 1 : 0, answers.arrival === 'evening' ? 'optional arrival evening' : 'optional arrival afternoon', ''],
           [count('Water park'), 'water park day', 'water park days'],
           [count('Rest day'), 'rest day', 'rest days'],
           [count('Free day'), 'free day', 'free days'],
@@ -2067,7 +2069,8 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
                         <span className="text-[13px] font-semibold text-stone-500 shrink-0">
                           Day {i + 1}{d.date ? ` \u00b7 ${d.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}
                         </span>
-                        {crowdPill && <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: crowdPill[0], color: crowdPill[1] }} title={d.crowdNote ? `Crowd forecast: ${crowdWord} (${d.crowdNote})` : `Crowd forecast: ${crowdWord}`}>{crowdWord}</span>}
+                        {d.plan && d.plan.optional && <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: '#ece4f0', color: '#4a3d63' }}>Optional</span>}
+                        {crowdPill && !(d.plan && d.plan.optional) && <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: crowdPill[0], color: crowdPill[1] }} title={d.crowdNote ? `Crowd forecast: ${crowdWord} (${d.crowdNote})` : `Crowd forecast: ${crowdWord}`}>{crowdWord}</span>}
                         {d.llmp === true && (
                           <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold leading-none" style={{ background: '#f0e9d6', color: '#7b5a28' }}>⚡ Lightning Lane</span>
                         )}
@@ -3146,30 +3149,27 @@ function allocateParks(a) {
   const waterParkDays = Math.max(0, totalWaterParks - restsAreWaterParks); // dedicated (non-rest) water park days
   const waterParksTrimmed = Math.max(0, wantWaterParks - totalWaterParks); // requested but cut to protect parks
   const parkDayCount = numDays - restDayCount - waterParkDays - travelDays;
+  // Landing at midday or in the evening, arrival day is a take-it-or-leave-it bonus: EPCOT, open
+  // latest, if anyone has the energy. It sits outside the park rotation, so the full days still
+  // get every park, and it never uses up a family's visit to a park.
+  const optionalArrival = (arrival === 'midday' || arrival === 'evening') && parkDayCount >= 2;
+  const rotation = optionalArrival ? parkDayCount - 1 : parkDayCount;
   let parkSequence = [];
-  if (parkDayCount <= 4) {
-    parkSequence = priority.slice(0, parkDayCount);
+  if (rotation <= 4) {
+    parkSequence = priority.slice(0, rotation);
     // A first-timer always gets Magic Kingdom, even at the calmest pace on a short trip, unless
     // the only park day is arrival day (Magic Kingdom never goes on arrival day).
-    if (a.experience !== 'returning' && parkDayCount >= 1 && !parkSequence.includes('Magic Kingdom')
-      && (parkDayCount >= 2 || day1NonPark)) {
+    if (a.experience !== 'returning' && rotation >= 1 && !parkSequence.includes('Magic Kingdom')
+      && (rotation >= 2 || day1NonPark || optionalArrival)) {
       parkSequence[parkSequence.length - 1] = 'Magic Kingdom';
-    }
-    // Animal Kingdom closes first, so it's no use on a midday or evening arrival. When the only
-    // parks are Magic Kingdom and Animal Kingdom, a first-timer's Magic Kingdom takes the first
-    // full day and Animal Kingdom would be left on arrival day: take EPCOT, open latest, instead.
-    if ((arrival === 'midday' || arrival === 'evening') && a.experience !== 'returning'
-      && parkSequence.includes('Magic Kingdom') && parkSequence.includes('Animal Kingdom')
-      && parkSequence.every(pk => pk === 'Magic Kingdom' || pk === 'Animal Kingdom')) {
-      parkSequence[parkSequence.indexOf('Animal Kingdom')] = 'EPCOT';
     }
   } else {
     parkSequence = [...priority];
-    const remaining = parkDayCount - 4;
+    const remaining = rotation - 4;
     // Repeats go round the parks evenly: each extra day goes to the park with the fewest visits so
     // far, ties broken by what suits this family. On a trip of up to two weeks Magic Kingdom stops
     // at three days, so a 14-day trip is three or four of each park, not four Magic Kingdoms.
-    const cap = Math.ceil(parkDayCount / 4);
+    const cap = Math.ceil(rotation / 4);
     const mkCap = numDays <= 14 ? Math.min(3, cap) : cap;
     const repeatOrder = hasYoungKids
       ? ['Magic Kingdom', 'EPCOT', 'Animal Kingdom', 'Hollywood Studios']
@@ -3258,7 +3258,10 @@ function allocateParks(a) {
   let parkIdx = 0;
   const lockedPositions = {}; // dayIdx -> 'Water park' | 'Rest day' (must not be moved by sequencer)
   for (let dayIdx = allocation.length; dayIdx < numDays; dayIdx++) {
-    if (restDayPositions.includes(dayIdx)) {
+    if (optionalArrival && dayIdx === 0) {
+      allocation.push('EPCOT');
+      lockedPositions[0] = 'EPCOT';
+    } else if (restDayPositions.includes(dayIdx)) {
       const type = a.restDayType === 'waterpark' ? 'Water park' : 'Rest day';
       allocation.push(type);
       lockedPositions[dayIdx] = type;
@@ -3685,6 +3688,7 @@ function dayPlan(park, i, n, a, date, llmp, visitNumber, sequence = []) {
   plan.closesEarly = earlyCloseOn(park, date);
   const shortArrival = plan.isArrival && (arrival === 'midday' || arrival === 'evening');
   if (shortArrival) {
+    plan.optional = true;                                  // take it or leave it: nothing depends on it
     plan.start = arrival;                                  // 'midday' | 'evening' arrival visit
     plan.evening = arrival === 'evening' || !plan.earlyEvenings ? park : null;
   } else if (plan.isArrival) {
@@ -3899,8 +3903,8 @@ function buildHeadline(plan, crowd, dayName) {
   const { park, visitNumber } = plan;
   const hasYoungKids = plan.party.kids > 0 || plan.party.under3 > 0;
   const children = hasYoungKids;
-  if (plan.start === 'evening') return `Arrival day. You're getting in late afternoon — ${park} is the right shout for a relaxed evening visit, if everyone still has the energy.`;
-  if (plan.start === 'midday') return `Arrival day. You're getting in midday — half-day at ${park}, taking it easy.`;
+  if (plan.start === 'evening') return `Arrival day, and tonight is optional. If anyone still has the energy, ${park} is easy to dip into for an evening. If not, settle in: nothing in the plan depends on it.`;
+  if (plan.start === 'midday') return `Arrival day, and the afternoon is optional. ${park} is there if you're up for a few easy hours. If not, settle in: nothing in the plan depends on it.`;
   if (plan.isArrival) {
     if (park === 'Animal Kingdom') return "An easy first day. Animal Kingdom closes earlier than the others, and a half-day here is the gentlest landing.";
     if (park === 'EPCOT') return "EPCOT works as an arrival day in a way the others don't — World Showcase doesn't demand the early start, you can leave whenever you've had enough.";
@@ -4003,7 +4007,7 @@ function buildAfternoon(plan, cool) {
   const { park, visitNumber } = plan;
   const gentle = plan.intensity === 'family' || plan.intensity === 'calm';
   if (plan.start === 'evening') return "Resort check-in. Maybe pool for an hour if there's time.";
-  if (plan.start === 'midday') return `Get to ${park} by 3pm. Head straight for one or two headliners on standby.`;
+  if (plan.start === 'midday') return `If you're going, get to ${park} by mid-afternoon and pick one or two rides on standby.`;
   if (plan.isDeparture) return "Hit the things you missed, then go.";
   const back = plan.evening === park ? `come back to ${park} this evening` : plan.evening ? `you'll head out again this evening, but to ${plan.evening} rather than back here` : 'the evening is yours';
   if (plan.midday === 'resort' || plan.midday === 'hotel') {
@@ -4051,8 +4055,10 @@ function buildEvening(plan) {
   const show = plan.party.kids > 0 || plan.party.under3 > 0;
   const h = (name) => withHeight(name, show);
   const by8 = plan.until === '8pm';
-  if (plan.start === 'evening') return `Evening at ${park}. Pick one or two headliners on standby${by8 ? ' and head back by 8pm' : ''}.`;
-  if (plan.start === 'midday') return by8 || !plan.evening ? 'Head back by 8pm and get an early night.' : 'Stay through to closing if you can.';
+  if (plan.start === 'evening') return park === 'EPCOT'
+    ? `Optional: an evening at EPCOT. Wander World Showcase and pick a ride or two on standby${by8 ? ', back by 8pm' : ''}, or skip it and get an early night.`
+    : `Optional: an evening at ${park}. Pick a ride or two on standby${by8 ? ', back by 8pm' : ''}, or skip it and get an early night.`;
+  if (plan.start === 'midday') return by8 || !plan.evening ? 'Head back by 8pm and get an early night.' : "Stay as long as everyone's enjoying it, then an early night.";
   if (plan.isArrival) return "Dinner at the resort or somewhere off-park. Early to bed.";
   if (plan.isDeparture) return "";
   if (!plan.evening) {
@@ -4371,8 +4377,8 @@ function daySlots(day, a, idx, total) {
   let am, mid, eve;
   if (plan.start === 'evening' || plan.start === 'midday') {
     am = { label: 'Arrive & check in', kind: 'travel' };
-    mid = plan.start === 'midday' ? { label: p, kind: p } : { label: onProperty ? 'Settle / pool' : 'Settle in', kind: 'free' };
-    eve = plan.evening ? { label: plan.until === '8pm' ? `${p} till 8pm` : p, kind: p } : { label: 'Early night', kind: 'free' };
+    mid = plan.start === 'midday' ? { label: `Optional: ${p}`, kind: p } : { label: onProperty ? 'Settle / pool' : 'Settle in', kind: 'free' };
+    eve = plan.evening ? { label: plan.start === 'evening' ? `Optional: ${p}` : plan.until === '8pm' ? `${p} till 8pm` : p, kind: p } : { label: 'Early night', kind: 'free' };
   } else if (plan.start === 'lunch') {
     am = { label: 'Arrive & check in', kind: 'travel' };
     mid = { label: p, kind: p };
@@ -4418,7 +4424,7 @@ function dayFocus(d, i, total, a) {
   const pace = dayPace({ ...plan, crowd: plan.crowd != null ? plan.crowd : d.crowd });
   const nth = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh'][plan.visitNumber] || 'Another';
   let lead;
-  if (pace === 'arrival') lead = plan.start === 'lunch' ? 'Arrival day: in by lunch, taking it easy' : plan.start === 'midday' ? 'Arrival day: an easy afternoon in the park' : plan.evening ? 'Arrival day: a few hours this evening, if energy allows' : 'Arrival day: settle in, early night';
+  if (pace === 'arrival') lead = plan.start === 'lunch' ? 'Arrival day: in by lunch, taking it easy' : plan.start === 'midday' ? `Optional: an easy afternoon at ${p}, or settle in` : plan.evening ? `Optional: ${p} this evening, or settle in` : 'Arrival day: settle in, early night';
   else if (pace === 'departure') lead = 'A last few hours, then the flight home';
   else if (pace === 'late') lead = 'Late start, in by 11am';
   else if (pace === 'push') lead = 'First visit: be there for opening';
@@ -4544,7 +4550,10 @@ function watchOuts(a, days) {
     }
   }
   if (a.arrival === 'evening' || a.arrival === 'midday') {
-    out.push({ title: 'Arrival day', body: "Keep it light. The plan saves the full days for once you've landed and settled — don't force a big park day on top of travel." });
+    const opt = days && days[0] && days[0].plan && days[0].plan.optional;
+    out.push({ title: 'Arrival day', body: opt
+      ? `Treat it as a bonus. ${days[0].park} is there if you've got the energy${a.arrival === 'evening' ? ' this evening' : ''}, but nothing in the plan depends on it: your first proper park day is the next morning.`
+      : "Keep it light. The plan saves the full days for once you've landed and settled — don't force a big park day on top of travel." });
   }
   if (a.property === 'off' && rhythm === 'split') {
     out.push(a.offPropertyTransport === 'rental'
@@ -4591,7 +4600,13 @@ function generateStrategy(a, days) {
   const out = [];
 
   // 1. Opening move
-  if (firstPark) {
+  if (days[0] && days[0].plan && days[0].plan.optional && isPark(days[0].park)) {
+    out.push({
+      decision: 'Treat arrival day as optional.',
+      why: `${days[0].park} is easy to dip into ${a.arrival === 'evening' ? 'for an evening' : 'for a few hours'} if you've still got energy. If not, settle in. Your first proper park day is the next morning, and nothing in the plan depends on it.`,
+      day: 0,
+    });
+  } else if (firstPark) {
     let why;
     if (firstPark.park === 'EPCOT' && mkDay && mkDay !== firstPark) {
       why = "It's a low-pressure opener — World Showcase is at its best in the evening — so you ease in here and save the heavier ride days for once you're settled and ready to go harder.";
@@ -4661,7 +4676,7 @@ function generateStrategy(a, days) {
     });
   } else {
     const buyList = llDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
-    const skipDays = parkDays.filter(d => !llDays.includes(d)); // park days only: rest and water park days never needed it
+    const skipDays = parkDays.filter(d => !llDays.includes(d) && !(d.plan && d.plan.optional)); // full park days only
     const skipList = skipDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
     const most = llDays.length >= Math.ceil(parkDays.length * 0.7);
     const repeats = parkDays.some(d => d.llRepeat);
