@@ -34,3 +34,16 @@ export const CLOSURES = [
     source: 'Disney park hours via disneytouristblog.com',
   },
 ];
+
+// Disney's water park schedule, as announced. Disney usually runs one of its two water parks at a
+// time in the cooler months and closes the other for refurbishment. `to: null` means no reopening
+// date has been announced. Source: Disney's announcement via WDWMagic (Nov 2026): Typhoon Lagoon
+// closed from 9 Sep 2026 and reopens 27 Jan 2027; Blizzard Beach closes 27 Jan 2027, reopening
+// not yet announced. Check with the monthly closures review and update CLOSURES_CHECKED.
+export const WATER_PARK_CLOSURES = [
+  { park: 'Typhoon Lagoon', from: '2026-09-09', to: '2027-01-26' },
+  { park: 'Blizzard Beach', from: '2027-01-27', to: null },
+];
+// Disney publishes the water park schedule a few months ahead. Beyond this many days after the
+// last check, a plan says the schedule isn't confirmed yet rather than guessing.
+export const WATER_PARK_HORIZON_DAYS = 150;
