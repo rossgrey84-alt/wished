@@ -1457,7 +1457,7 @@ function PropertyStep({ property, resort, transport, onProperty, onResort, onTra
 
 function LightningStep({ value, onChange }) {
   const opts = [
-    { v: 'smart', label: "Only where it's worth it", sub: "Our recommendation. We'll pick the days, mainly your first day at each busy park." },
+    { v: 'smart', label: "Only where it's worth it", sub: "Our recommendation. We'll pick the days where it saves the most queuing." },
     { v: 'always', label: 'Yes, every park day', sub: 'Multi Pass daily, plus Single Pass for the big headliners. Maximum convenience, maximum cost.' },
     { v: 'none', label: 'Avoid it entirely', sub: "Standby queues only. We'll time your days to keep the waits down." },
   ];
@@ -2977,16 +2977,17 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     const isArrivalDay = i === 0;
     const isFlightHomeDay = isDepartureDay(a, i, sequence.length);
     let llmp = null;
-    let llRepeat = false;
+    let llMinutes = null;
     if (isParkDay && !isArrivalDay && !isFlightHomeDay) {
       fullVisits[park] = (fullVisits[park] || 0) + 1;
       if (fullVisits[park] === 1) firstVisitNo[park] = tripDayNo(a, date, i);
       if (a.lightning === 'always') llmp = true;
       else if (a.lightning === 'none') llmp = false;
       else {
-        llmp = shouldBuyLL({ park, crowd: info.level || 5 }, a);
-        // Only on the first full day at each park: by a repeat visit you've done the headliners.
-        if (llmp && fullVisits[park] > 1) { llmp = false; llRepeat = true; }
+        // Buy it on the days it should save each person at least LL_BUY_MINUTES of queuing.
+        const pre = dayPlan(park, i, sequence.length, a, date, null, count, sequence);
+        llMinutes = llMinutesSaved(pre, date);
+        llmp = llMinutes >= LL_BUY_MINUTES;
       }
     }
     let flag = detectFlag(park, i, sequence.length, a, date);
@@ -2996,7 +2997,7 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     if (changes.some(c => c.day === i && c.chosen)) plan.chosen = true;
     else if (changes.some(c => c.day === i)) plan.moved = true;
     plan.sameParkDays = fullDayLevels.filter(x => x.park === park && x.i !== i);
-    plan.llRepeat = llRepeat;
+    plan.llMinutes = llMinutes;
     plan.firstVisitNo = firstVisitNo[park] || null;
     return {
       park,
@@ -3004,7 +3005,7 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
       crowd: info.level,
       crowdNote: info.note,
       llmp,
-      llRepeat,
+      llMinutes,
       plan,
       rationale: generateRationale(plan, a, date),
       flag,
@@ -4282,9 +4283,7 @@ function buildMorning(plan) {
   if (plan.repeat) {
     const llLine = llTargets.length
       ? ` Save Multi Pass for ${llTargets.slice(0, 2).map(h).join(' and ')}.${single ? ` ${h(single)} isn't on Multi Pass. Ride it on standby, or buy its Single Pass if you'd rather skip the queue.` : ''}${riderSwitchLine([...llTargets.slice(0, 2), single].filter(Boolean), plan)}`
-      : plan.llRepeat && !plan.ll && plan.firstVisitNo
-        ? ` Multi Pass is optional today: it's worth buying only if there are headliners you didn't get to on Day ${plan.firstVisitNo}.`
-        : '';
+      : '';
     const lateLead = plan.start === 'late' ? 'Late start today: arrive around 11am. ' : dayPace(plan) === 'revisit-busy' ? BUSY_REVISIT_LEAD : '';
     if (visitNumber >= 4) return `${lateLead}${visitOrdinal(visitNumber)} visit to ${park}, so no plan needed: favourites first, then wherever the day takes you.${llLine}`;
     if (visitNumber === 3) {
@@ -5060,14 +5059,13 @@ function generateStrategy(a, days) {
       why: "You'd rather not pay for it, so the plan front-loads the headliners into the first hour, when the queues are shortest anyway.",
     });
   } else if (llDays.length === 0) {
-    const busyRepeats0 = parkDays.filter(d => d.llRepeat && !(d.plan && d.plan.optional));
     out.push({
       decision: "Don't buy Lightning Lane this trip.",
-      why: busyRepeats0.length
-        ? `Your first day at each park is forecast quiet enough for standby. ${dayRefs(busyRepeats0)} ${busyRepeats0.length > 1 ? 'are' : 'is'} busier, but ${busyRepeats0.length > 1 ? 'they are repeat visits' : "it's a repeat visit"}: buy Multi Pass then only if there are headliners you didn't get to first time.`
+      why: resolveRhythm(a) === 'morning'
+        ? `You're doing mornings only, and Multi Pass saves least in the morning, when standby queues are shortest. On your dates it would save each of you less than ${LL_BUY_MINUTES} minutes of queuing a day. Keep the money.`
         : resolveRhythm(a) === 'late'
-          ? "Your dates are quiet enough that the last two hours usually cover the big rides. Keep the money."
-          : "Your dates are quiet enough that an early start usually covers the big rides. Keep the money.",
+          ? `On your dates it would save each of you less than ${LL_BUY_MINUTES} minutes of queuing on any park day, and the last two hours usually cover the big rides. Keep the money.`
+          : `On your dates it would save each of you less than ${LL_BUY_MINUTES} minutes of queuing on any park day, and an early start usually covers the big rides. Keep the money.`,
     });
   } else if (a.lightning === 'always') {
     const heavy = llDays.filter(d => (d.crowd || 0) >= 6);
@@ -5083,32 +5081,29 @@ function generateStrategy(a, days) {
     const skipList = skipDays.map(d => `Day ${days.indexOf(d) + 1} · ${d.park}`);
     const fullParkDays = parkDays.filter(d => !(d.plan && d.plan.optional));
     const most = llDays.length >= Math.ceil(fullParkDays.length * 0.7);
-    const repeats = parkDays.some(d => d.llRepeat);
     const standbyWay = resolveRhythm(a) === 'late' ? 'the last two hours of the day' : 'early starts';
     const one = llDays.length === 1 ? llDays[0] : null;
-    // Each skipped day is skipped for a reason, and the text only gives the reason that's true:
-    // a busy repeat visit is not a quiet day.
-    const busyRepeats = skipDays.filter(d => d.llRepeat);
-    const quietSkips = skipDays.filter(d => !d.llRepeat && d.llmp === false);
+    // Each skipped day is skipped for a reason, and the text only gives the reason that's true.
+    const quietSkips = skipDays.filter(d => d.llmp === false);
     // Arrival and flying-home days never get Lightning Lane, whatever the forecast.
     const partSkips = skipDays.filter(d => d.llmp === null || d.llmp === undefined);
-    const repeatNote = busyRepeats.length
-      ? ` ${dayRefs(busyRepeats)} ${busyRepeats.length > 1 ? 'are' : 'is'} busy too, but ${busyRepeats.length > 1 ? 'they are repeat visits' : "it's a repeat visit"}: buy Multi Pass then only if there are headliners you didn't get to first time.`
-      : '';
+    const mins = llDays.map(d => d.llMinutes).filter(m => Number.isFinite(m));
+    const avg = mins.length ? mins.reduce((x, y) => x + y, 0) / mins.length : null;
+    const saveNote = avg ? ` It should save each of you about ${queueTime(avg)} of queuing ${one ? 'that day' : 'on each of those days'}. Wished buys it on days it should save at least ${LL_BUY_MINUTES} minutes.` : '';
     const quietNote = (quietSkips.length
-      ? ` ${quietSkips.length === 1 ? `Day ${days.indexOf(quietSkips[0]) + 1} is` : busyRepeats.length || partSkips.length ? 'The other park days are' : 'Your other park days are'} forecast quiet enough for standby, with ${standbyWay} doing the work.`
+      ? ` ${quietSkips.length === 1 ? `On Day ${days.indexOf(quietSkips[0]) + 1}` : partSkips.length ? 'On the other park days' : 'On your other park days'} it would save less than that, so ${standbyWay} can do the work.`
       : '') + (partSkips.length ? ` No Multi Pass on ${partSkips.some(d => days.indexOf(d) === 0) && partSkips.length === 1 ? 'arrival day' : 'arrival or flying-home days'}: it isn't worth paying for while you're travelling.` : '');
     out.push({
       decision: one ? `Buy Lightning Lane Multi Pass on one day: Day ${days.indexOf(one) + 1}, ${one.park}.`
-        : repeats ? "Buy Lightning Lane Multi Pass on your first day at each busy park."
+        : !skipDays.length ? "Buy Lightning Lane Multi Pass on every park day."
         : most ? "Buy Lightning Lane Multi Pass on most park days, not all." : "Buy Lightning Lane Multi Pass only on the days that earn it.",
       why: (one
-        ? `It's the day it's most worth paying for${one.crowdNote ? ` (${one.crowdNote})` : one.crowd >= 7 ? ', with busy crowds forecast' : ''}.${repeatNote}${quietNote}`
-        : repeats
-          ? `That's when it earns its keep.${repeatNote}${quietNote}`
+        ? `It's the day it's most worth paying for${one.crowdNote ? ` (${one.crowdNote})` : one.crowd >= 7 ? ', with busy crowds forecast' : ''}.${saveNote}${quietNote}`
+        : !skipDays.length
+          ? `Your dates are busy, so it pays for itself on every park day.${saveNote}`
           : most
-            ? `Your dates are busy, so it pays for itself on most days.${repeatNote}${quietSkips.length ? ' Skip it on the shorter or quieter days listed.' : ''}`
-            : `It's worth it on your busiest days.${repeatNote}${quietNote}`) + singlePassNote,
+          ? `Your dates are busy, so it pays for itself on most days.${saveNote}${quietNote}`
+          : `It's worth it on your busiest days.${saveNote}${quietNote}`) + singlePassNote,
       buyList,
       skipList,
     });
@@ -5384,15 +5379,32 @@ function generateTips(a) {
   return tips;
 }
 
-function shouldBuyLL(day, a) {
-  const crowd = day.crowd || 5;
-  const allCoasters = a.intensity === 'all';
-  const splitIntensity = a.intensity === 'split';
-  // Hollywood Studios — hardest park to do without it; worth it from moderate crowds up
-  if (day.park === 'Hollywood Studios' && crowd >= 5) return true;
-  // Magic Kingdom — worth it once busy, or earlier for thrill-focused parties
-  if (day.park === 'Magic Kingdom' && crowd >= 5) return true;
-  // EPCOT and Animal Kingdom — less ride-dependent, but still worth it on genuinely busy days
-  if ((day.park === 'EPCOT' || day.park === 'Animal Kingdom') && crowd >= 7) return true;
-  return false;
+// Multi Pass: buy it on the days it should save each person at least LL_BUY_MINUTES of queuing.
+// Minutes saved per ride: Touring Plans' measured average saving vs standby for each park's five
+// best-saving Multi Pass rides (mid-2026): Hollywood Studios 25 (Rock 'n' Roller Coaster 40, Slinky 34,
+// Toy Story Mania 20, Runaway Railway 17, Smugglers Run 15), Magic Kingdom 21 (Tiana's 24, Peter Pan 23,
+// Big Thunder 22, Jungle Cruise 18, Buzz 18), EPCOT 18 (Test Track 38, Frozen 26, Soarin' 10, Living
+// with the Land 8, Imagination 6), Animal Kingdom 14 (Safari 21, Na'vi 16, Everest 13, Zootopia 10, Kali 10).
+// Crowds: 2025 Lightning Lane bookings saved about 25 minutes each on quiet days, 44 on average days and
+// 100 on busy days, so quiet days count 0.6x and busy days 2x.
+// Rides per day: about 5 on a full day in one park; 3 booked ahead at the first park plus 2 more at the
+// second on a two-park day; 2 on a mornings-only day (the advance picks, used when they save least).
+// 75 minutes reproduces what a real family found worth it on a two-week August 2026 trip.
+const LL_BUY_MINUTES = 75;
+const LL_PER_RIDE = { 'Hollywood Studios': 25, 'Magic Kingdom': 21, 'EPCOT': 18, 'Animal Kingdom': 14 };
+function queueTime(m) {
+  const r = Math.round(m / 15) * 15;
+  if (r < 60) return `${r} minutes`;
+  const h = Math.floor(r / 60), q = r % 60;
+  if (q === 0) return h === 1 ? 'an hour' : `${h} hours`;
+  if (q === 30) return h === 1 ? 'an hour and a half' : `${h} and a half hours`;
+  return `${h} hour${h > 1 ? 's' : ''} ${q} minutes`;
+}
+function llCrowdFactor(level) { const c = level || 5; return c <= 3 ? 0.6 : c <= 6 ? 1 : 2; }
+function llMinutesSaved(plan, date) {
+  const sessions = !plan.evening ? [[plan.park, 2]]
+    : plan.evening === plan.park ? [[plan.park, 5]]
+    : [[plan.park, 3], [plan.evening, 2]];
+  return Math.round(sessions.reduce((sum, [pk, rides]) =>
+    sum + rides * (LL_PER_RIDE[pk] || 0) * llCrowdFactor(date ? crowdInfo(date, pk).level : 5), 0));
 }
