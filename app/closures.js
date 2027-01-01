@@ -9,7 +9,7 @@
 // `name` must match how the planner names the ride ('Pirates of the Caribbean') or transport
 // ('Skyliner'). `kind`: 'ride' | 'transport' | 'early-close'. Checked monthly against Disney's
 // own pages and the refurbishment trackers; update CHECKED when you do.
-export const CLOSURES_CHECKED = '2026-12-31';
+export const CLOSURES_CHECKED = '2027-01-01';
 
 export const CLOSURES = [
   {
@@ -47,6 +47,18 @@ export const CLOSURES = [
     from: '2027-01-26', to: '2027-01-26',
     note: 'closes early, at 4:30pm',
     source: 'Disney park hours via disneytouristblog.com',
+  },
+  {
+    kind: 'early-close', park: 'Hollywood Studios', time: '7pm',
+    from: '2027-01-03', to: '2027-01-03',
+    note: 'closes early, at 7pm, for a separately ticketed Christmas party',
+    source: "Jollywood Nights dates on disneyworld.disney.go.com; 7pm close in Disney park hours via wdwinfo.com and disneyfoodblog.com",
+  },
+  {
+    kind: 'early-close', park: 'Hollywood Studios', time: '7pm',
+    from: '2027-01-05', to: '2027-01-05',
+    note: 'closes early, at 7pm, for a separately ticketed Christmas party',
+    source: "Jollywood Nights dates on disneyworld.disney.go.com; 7pm close in Disney park hours via wdwinfo.com and disneyfoodblog.com",
   },
 ];
 
