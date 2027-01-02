@@ -2432,7 +2432,7 @@ function Output({ answers, onReset, pinnedDays, onPins, onUndo, canUndo, base, e
           );
         })()}
         {(() => {
-          const epcotCount = days.filter(d => d.park === 'EPCOT' || (d.rationale && d.rationale.eveningPark === 'EPCOT')).length;
+          const epcotCount = days.filter(d => d.rationale && d.rationale.eveningPark === 'EPCOT').length;
           if (!(epcotCount >= 3 && answers.property === 'on' && isResortSkyliner(answers.resort))) return null;
           const skyOut = days.find(d => d.date && transportClosed('Skyliner', d.date));
           return (
@@ -2955,6 +2955,7 @@ function generateBlock(a, pinnedDays = {}, baseOverride = null) {
     keepMKOffArrivalDay(base, a, {}); // first-timers: MK earns a full day, not a half-day arrival
   }
   const { sequence, changes } = applySwitches(base, pinnedDays, a);
+  sequence._eveningBase = base; // evenings rotate on the planner's own days, so a switch only re-picks the days it changes
   const mkBump = allocation._mkBump || { bumped: false };
   const fullVisits = {}; // visits on full days: arrival and flying-home days don't count
   const firstVisitNo = {}; // the day number of each park's first full visit
@@ -3996,14 +3997,14 @@ function dayPlan(park, i, n, a, date, llmp, visitNumber, sequence = []) {
   if (!plan.isArrival && !plan.isDeparture) {
     if (rhythm === 'split') {
       plan.midday = onProperty ? 'resort' : a.offPropertyTransport === 'rental' ? 'hotel' : 'park';
-      if (hopper) plan.evening = ['EPCOT', 'Magic Kingdom', 'Hollywood Studios'].find(c => c !== park && !earlyCloseOn(c, date));
+      if (hopper) plan.evening = hopEvening(park, i, a, date, sequence);
       else plan.evening = park === 'Animal Kingdom' ? null : park; // no hopper: back to the same park
     } else if (rhythm === 'morning') {
       plan.midday = 'leave';
       plan.evening = null;
     } else {
       plan.evening = park;
-      if (plan.repeat && hopper && visitNumber !== 3) plan.evening = pickEveningHopTarget(park, plan.resort);
+      if (plan.repeat && hopper && visitNumber !== 3) plan.evening = hopEvening(park, i, a, date, sequence) || park;
     }
   }
   // A park that closes early today has no evening: hop elsewhere if you can, otherwise the evening is free.
@@ -4432,20 +4433,52 @@ function buildEvening(plan) {
   return "";
 }
 
-function pickEveningHopTarget(currentPark, resort) {
-  if (resort && isResortSkyliner(resort)) {
-    if (currentPark !== 'EPCOT') return 'EPCOT';
-    return 'Hollywood Studios';
+// Park Hopper evenings rotate across the trip. Each hop goes to the park the family has had the
+// fewest evenings at so far (arrival evenings and same-park evenings count), not the park they
+// were at last night if there's another, and never Magic Kingdom on a party night, when day guests
+// are out by 6pm. Ties go to the park that's easiest from the hotel. Before this, every hop took
+// the first park on a fixed list, so a long midday-break trip got EPCOT almost every night.
+function eveningOrder(resort) {
+  if (resort && (isResortSkyliner(resort) || resort === 'BoardWalk' || resort === 'Beach/Yacht Club')) return ['EPCOT', 'Hollywood Studios', 'Magic Kingdom'];
+  if (resort && (resort === 'Contemporary' || resort === 'Polynesian' || resort === 'Grand Floridian')) return ['Magic Kingdom', 'EPCOT', 'Hollywood Studios'];
+  return ['EPCOT', 'Magic Kingdom', 'Hollywood Studios'];
+}
+
+// The evening park of each day before day i, worked out once per plan and in day order, from the
+// same dayPlan() the family reads, so the rotation counts exactly what the plan shows.
+const EVENING_MEMO = new WeakMap();
+function earlierEvenings(a, sequence, i) {
+  let memo = EVENING_MEMO.get(sequence);
+  if (!memo || memo.a !== a) { memo = { a, ev: [] }; EVENING_MEMO.set(sequence, memo); }
+  while (memo.ev.length < i) {
+    const j = memo.ev.length;
+    memo.ev.push(null); // hold day j's slot: its own choice only looks at the days before it
+    const park = sequence[j];
+    if (!isParkName(park)) continue;
+    const visit = 1 + sequence.slice(1, j).filter((p, k) => p === park && !isDepartureDay(a, k + 1, sequence.length)).length;
+    memo.ev[j] = dayPlan(park, j, sequence.length, a, planDate(a, j), null, visit, sequence).evening || null;
   }
-  if (resort && (resort === 'BoardWalk' || resort === 'Beach/Yacht Club')) {
-    if (currentPark !== 'EPCOT') return 'EPCOT';
-    return 'Hollywood Studios';
+  return memo.ev.slice(0, i);
+}
+
+function hopEvening(park, i, a, date, sequence) {
+  const options = eveningOrder(a.property === 'on' ? a.resort : null)
+    .filter(c => c !== park && !earlyCloseOn(c, date) && !(c === 'Magic Kingdom' && partyKind(date)));
+  if (options.length < 2 || !sequence || !sequence.length) return options[0] || null;
+  // After a family switches a day, every day they didn't touch keeps the evening it had: the
+  // rotation is worked out on the planner's own days, and only a changed day picks again.
+  const base = sequence._eveningBase;
+  if (base && base !== sequence && base.length === sequence.length && base[i] === park) {
+    const kept = earlierEvenings(a, base, i + 1)[i];
+    if (kept && options.includes(kept)) return kept;
   }
-  if (resort && (resort === 'Contemporary' || resort === 'Polynesian' || resort === 'Grand Floridian')) {
-    if (currentPark !== 'Magic Kingdom') return 'Magic Kingdom';
-  }
-  if (currentPark !== 'EPCOT') return 'EPCOT';
-  return 'Magic Kingdom';
+  const before = earlierEvenings(a, sequence, i);
+  const times = c => before.filter(e => e === c).length;
+  const last = before[i - 1] || null;
+  // Last night's park counts as one and a half extra evenings: only repeat it when the alternative
+  // has already had two more.
+  const score = c => times(c) + (c === last ? 1.5 : 0);
+  return options.slice().sort((x, y) => score(x) - score(y))[0];
 }
 
 function getEveningHopReason(park) {
